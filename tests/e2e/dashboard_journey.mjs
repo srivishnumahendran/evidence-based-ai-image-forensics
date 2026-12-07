@@ -6,6 +6,14 @@
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
+import { createRequire } from 'node:module'
+
+const axeSource = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+async function axeViolations(page) {
+  await page.evaluate(axeSource) // via DevTools, so a strict page CSP does not block it
+  return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }))
+    .violations.map(v => `${v.id} (${v.nodes.length}): ${v.nodes[0].target.join(' ')}`))
+}
 
 const [base, sample, out] = process.argv.slice(2)
 if (!base || !sample || !out) { console.error('usage: dashboard_journey.mjs <baseUrl> <sampleImage> <outDir>'); process.exit(2) }
@@ -72,6 +80,8 @@ check('screen-reader announcement of the result', (await page.getByTestId('annou
 const overlay = page.getByTestId('evidence-image')
 check('evidence overlay decoded', await overlay.evaluate(img => img.complete && img.naturalWidth > 0 && img.src.startsWith('data:image/png')))
 await shot(page, '03_result.png', { fullPage: true })
+let violations = await axeViolations(page)
+check('axe WCAG 2.1 AA: no violations on the result view (light)', violations.length === 0, violations.join(' | '))
 
 // 4. Evidence views, compare, zoom/pan
 for (const label of ['Probability map', 'Region outlines', 'Unaltered crop']) {
@@ -118,7 +128,10 @@ check('VLM panel explains it is unavailable on this server', /not available/i.te
 // 6. Theme
 await page.getByRole('button', { name: 'Switch to dark theme' }).click()
 check('dark theme applied', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark')
+await page.evaluate(() => window.scrollTo(0, 0))
 await shot(page, '05_dark.png', { fullPage: true })
+violations = await axeViolations(page)
+check('axe WCAG 2.1 AA: no violations on the result view (dark)', violations.length === 0, violations.join(' | '))
 await page.getByRole('button', { name: 'Switch to light theme' }).click()
 
 // 7. Invalid inputs

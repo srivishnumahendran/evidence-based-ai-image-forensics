@@ -19,16 +19,21 @@ if [ -n "$(git status --porcelain -- "${IMAGE_INPUTS[@]}")" ]; then
   echo "Uncommitted changes in image inputs; commit, then run scripts/verify_docker.sh again." >&2
   exit 1
 fi
-TAG=$(git rev-parse --short=12 HEAD)
 REL=outputs/api/release
+# The newest verified release (override: RELEASE=<12-char tag>). Commits after its build commit
+# are allowed only if they change no image input (e.g. documentation).
+TAG=${RELEASE:-$(ls -t "$REL"/tracelens-*.json 2>/dev/null | head -1 | sed -E 's#.*/tracelens-([0-9a-f]{12})\.json#\1#')}
 ARCHIVE=$REL/tracelens-$TAG.tar.gz
-[ -f "$ARCHIVE" ] && [ -f "$REL/tracelens-$TAG.json" ] || {
-  echo "No verified release for $TAG. Run scripts/verify_docker.sh at this commit first." >&2; exit 1; }
+[ -n "$TAG" ] && [ -f "$ARCHIVE" ] && [ -f "$REL/tracelens-$TAG.json" ] || {
+  echo "No verified release found. Run scripts/verify_docker.sh first." >&2; exit 1; }
+BUILT_FROM=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['revision'])" "$REL/tracelens-$TAG.json")
+git diff --quiet "$BUILT_FROM" HEAD -- "${IMAGE_INPUTS[@]}" || {
+  echo "Image inputs changed since release $TAG was built ($BUILT_FROM); rebuild and verify first." >&2; exit 1; }
 (cd "$REL" && shasum -a 256 -c "tracelens-$TAG.tar.gz.sha256" >/dev/null) || { echo "Local archive checksum mismatch" >&2; exit 1; }
 SHA=$(cut -d' ' -f1 "$REL/tracelens-$TAG.tar.gz.sha256")
 IMAGE_ID=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['image_id'])" "$REL/tracelens-$TAG.json")
 LABEL=$(docker image inspect "tracelens:$TAG" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null || true)
-[ "$LABEL" = "$(git rev-parse HEAD)" ] || { echo "Image revision label '$LABEL' does not match HEAD" >&2; exit 1; }
+[ "$LABEL" = "$BUILT_FROM" ] || { echo "Image revision label '$LABEL' does not match release $BUILT_FROM" >&2; exit 1; }
 echo "Release tracelens:$TAG  image $IMAGE_ID  archive sha256 $SHA"
 
 if "${SSH[@]}" "docker image inspect tracelens:$TAG --format '{{.Id}}'" 2>/dev/null | grep -qx "$IMAGE_ID"; then
