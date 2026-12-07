@@ -1,0 +1,56 @@
+# TraceLens on one Lightsail instance: Caddy (HTTPS, upload limit) -> TraceLens (React + FastAPI).
+# The instance never builds: it runs the exact image verified locally (see README.md).
+# Settings come from deploy/lightsail/.env (copy .env.example).
+name: tracelens
+
+services:
+  tracelens:
+    image: tracelens:${TRACELENS_TAG:?set TRACELENS_TAG in .env}
+    restart: unless-stopped
+    expose:
+      - "8502"                     # reachable only by Caddy on the Compose network
+    environment:
+      TRACELENS_ENABLE_VLM: "0"
+      TRACELENS_WARMUP: "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8502/api/ready', timeout=5).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 3
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          # 2 GB instance. Measured: 436 MiB idle; highest kernel peak 1146 MiB with 4 concurrent
+          # ~19 MP uploads (includes reclaimable page cache). See docs/EVIDENCE.md.
+          memory: 1536m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      tracelens:
+        condition: service_healthy
+    ports:
+      - "${TRACELENS_HTTP_BIND:-80}:80"
+      - "${TRACELENS_HTTPS_BIND:-443}:443"
+    environment:
+      TRACELENS_SITE_ADDRESS: ${TRACELENS_SITE_ADDRESS:?set TRACELENS_SITE_ADDRESS in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data           # TLS certificates; keep across restarts (Let's Encrypt rate limits)
+      - caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  caddy_data:
+  caddy_config:

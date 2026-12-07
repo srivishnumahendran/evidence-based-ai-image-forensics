@@ -1,0 +1,27 @@
+# TraceLens reverse proxy. TRACELENS_SITE_ADDRESS is a domain (automatic HTTPS via Let's Encrypt),
+# e.g. tracelens.example.com, or ":80" for plain HTTP (local testing only).
+{
+	admin off
+}
+
+{$TRACELENS_SITE_ADDRESS} {
+	# The app itself rejects > 20 MiB with a JSON 413; this stops anything far larger
+	# before it reaches Python.
+	request_body {
+		max_size 25MB
+	}
+
+	# Analysis responses are ~3.7 MB of base64 PNGs; compression trims transfer.
+	encode zstd gzip
+
+	reverse_proxy tracelens:8502
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	log
+}
