@@ -1,0 +1,54 @@
+# TraceLens — Learning Backlog
+
+Concepts that came up while building TraceLens, recorded to study later rather than taught mid-task. Each entry says where it appears in this project. Mark an item `[x]` once you understand it.
+
+## Python packaging and environments
+- [ ] **Wheels and platform tags** (`macosx_10_9_x86_64`, `manylinux_2_28_x86_64`, `cp312`): why torch 2.8 installs on Linux but not on an Intel Mac. *Where:* `requirements-cpu-macos-intel.txt` vs `requirements-docker.txt`.
+- [ ] **Local version labels and extra indexes** (`torch==2.8.0+cpu`, `--extra-index-url https://download.pytorch.org/whl/cpu`): how to get a CPU-only torch without about 3 GB of CUDA libraries.
+- [ ] **Direct pins vs lockfiles vs constraints files** (`pip install -r reqs -c lock`), and cross-platform resolution with `pip install --dry-run --report --platform …`. *Where:* `requirements-docker.lock.txt`.
+- [ ] **Import-time dependencies**: why `datasets` and `pyarrow` ship in an inference image (module-level imports), and lazy imports as a fix.
+
+## PyTorch and ML engineering
+- [ ] **`torch.load(weights_only=True)`**: why torch ≥ 2.6 changed the default (pickle can execute code), and how to check a checkpoint is safe.
+- [ ] **`load_state_dict(strict=True)`** and what a key mismatch would tell you.
+- [ ] **Floating-point non-determinism** across GPU/CPU, BLAS libraries and torch versions; choosing a regression tolerance relative to decision margins. *Where:* `docs/EVIDENCE.md`, "Baseline and tolerance".
+- [ ] **Lossy re-encoding (JPEG/WebP) as distribution shift** for forensic detectors (image_17: 0.967 as PNG → 0.950 as JPEG → 0.924 as WebP).
+- [ ] **Model warm-up**: why the first inference is slower (lazy loading, allocator and kernel initialisation) and how to move that cost to startup.
+
+## Web backend (FastAPI)
+- [ ] **Liveness vs readiness probes**: "process up" vs "able to serve correctly". *Where:* `/api/health` vs `/api/ready`.
+- [ ] **FastAPI `lifespan`** startup/shutdown hooks and running work in a background thread.
+- [ ] **`UploadFile`, multipart forms and HTTP status codes** 400/413/415/422/503.
+- [ ] **`run_in_threadpool` and a global lock** around non-thread-safe model inference; what `--workers 1` means for memory and throughput.
+- [ ] **Environment-variable feature flags** (`TRACELENS_ENABLE_VLM`, `TRACELENS_WARMUP`).
+
+## Frontend
+- [ ] **`npm ci` vs `npm install`**, and why copying `node_modules` between machines breaks `.bin` symlinks and native optional dependencies (esbuild, rollup).
+- [ ] **Content-hashed asset filenames** (`index-DKXVvVDh.js`): why identical source gives an identical hash, and how this helps caching.
+- [ ] **Surfacing server error details in the UI** instead of generic messages (the `vlm_error` bug).
+
+## Testing
+- [ ] **Black-box vs unit tests**: `tests/e2e/verify_api.py` tests the running server, while `pytest` tests functions.
+- [ ] **Browser automation with Playwright**: locators, waiting for state, capturing console and network errors, screenshots.
+- [ ] **Separating "expected" errors from real ones** in console and network logs.
+
+## Containers
+- [ ] **Multi-stage Docker builds**: separate build-time tools (Node, pip) from the runtime image.
+- [ ] **`.dockerignore` allow-lists** and the build context (about 45 MB instead of the whole research folder).
+- [ ] **Base-image pinning** (tags vs digests) and the trade-off with security patches.
+- [ ] **Running as a non-root user** in containers.
+- [ ] **Docker `HEALTHCHECK` and Compose healthchecks**: `start_period`, retries, and what "healthy" should mean.
+- [ ] **Compose port binding** `127.0.0.1:8502:8502` vs `8502:8502`, and memory limits.
+- [ ] **CPU architecture in images** (`linux/amd64` vs `linux/arm64`, e.g. AWS Graviton).
+
+## Git and source control
+- [ ] **`git reset` modes** (`--soft` / mixed / `--hard`): why a mixed reset attached history without touching files.
+- [ ] **Remote-tracking branches, feature branches and PRs** vs pushing to `main`.
+- [ ] **Large binaries in Git**: plain blobs vs Git LFS vs release assets or S3; why moving existing files to LFS rewrites history.
+- [ ] **`.gitignore` semantics**: why ignoring a path does not untrack files that are already committed.
+
+## Deployment (next milestones)
+- [ ] **EC2 instance sizing** from measured memory and CPU; instance families (t3 vs c7i) and burst credits.
+- [ ] **Reverse proxy with automatic TLS** (Caddy), and request body limits at the proxy.
+- [ ] **Container registries** (ECR) and image tagging.
+- [ ] **Cost estimation and teardown plans** before provisioning.

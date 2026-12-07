@@ -6,9 +6,11 @@ All detector and artifact predictions come from the existing saved checkpoints.
 
 import base64
 import io
+import logging
 import os
 import threading
 import time
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 
@@ -21,7 +23,7 @@ import torch
 import numpy as np
 import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
@@ -41,8 +43,44 @@ MAX_IMAGE_PIXELS = 20_000_000
 MAX_DIMENSION = 2048
 SUPPORTED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 _MODEL_LOCK = threading.Lock()
+# TraceLens: the optional Qwen VLM needs a CUDA GPU. Keep it off unless explicitly enabled.
+VLM_ENABLED = os.environ.get("TRACELENS_ENABLE_VLM", "0") == "1"
+# Load models and run one inference at startup so the first user request is warm.
+WARMUP_ON_START = os.environ.get("TRACELENS_WARMUP", "0") == "1"
+LOGGER = logging.getLogger("tracelens")
 
-app = FastAPI(title="Evidence-Based AI Image Forensics", version="1.0.0")
+# Liveness (/api/health) only means the process answers HTTP. Readiness (/api/ready)
+# means both checkpoints are loaded AND a complete inference has succeeded.
+_READINESS = {"state": "not_started", "detail": None, "warmup_seconds": None}
+
+
+def _mark_ready():
+    if _READINESS["state"] != "ready":
+        _READINESS.update(state="ready", detail=None)
+
+
+def _warm_up():
+    _READINESS.update(state="warming_up", detail=None)
+    start = time.perf_counter()
+    try:
+        analyze_sync(Image.new("RGB", (256, 256), (128, 128, 128)), False)
+    except Exception as exc:  # keep serving; /api/ready reports the failure
+        LOGGER.exception("Model warm-up failed")
+        _READINESS.update(state="failed", detail=f"Warm-up failed: {type(exc).__name__}")
+        return
+    _READINESS["warmup_seconds"] = round(time.perf_counter() - start, 3)
+    _mark_ready()
+    LOGGER.warning("TraceLens models ready (warm-up %.1fs)", _READINESS["warmup_seconds"])
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    if WARMUP_ON_START:
+        threading.Thread(target=_warm_up, name="tracelens-warmup", daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Evidence-Based AI Image Forensics", version="1.0.0", lifespan=_lifespan)
 
 
 @lru_cache(maxsize=1)
@@ -159,7 +197,12 @@ def analyze_sync(image, include_vlm):
         vlm_invoked = False
         vlm_error = None
 
-        if include_vlm and report["evidence_available"] and review["has_candidate"]:
+        if include_vlm and not VLM_ENABLED:
+            vlm_error = (
+                "Experimental VLM is disabled on this server (CPU deployment). "
+                "The independent CV results are unaffected."
+            )
+        elif include_vlm and report["evidence_available"] and review["has_candidate"]:
             try:
                 observation = get_visual_observer().observe(
                     original_image=image,
@@ -186,7 +229,7 @@ def analyze_sync(image, include_vlm):
             )
         if vlm_error:
             report_text += "\n\nVLM STATUS\n" + vlm_error
-        if include_vlm and not review["has_candidate"]:
+        if include_vlm and VLM_ENABLED and not review["has_candidate"]:
             report_text += "\n\nVLM STATUS\nNo flagged category with extracted spatial candidates; visual observation was skipped."
         report_text += "\n\nEVIDENCE RELIABILITY (AUTOMATED, UNVERIFIED)\n" + review["summary"]
 
@@ -244,9 +287,23 @@ def health():
         "status": "ok",
         "frontend_built": (DIST / "index.html").is_file(),
         "cuda_available": torch.cuda.is_available(),
+        "vlm_enabled": VLM_ENABLED,
         "cv_loaded": get_cv_pipeline.cache_info().currsize > 0,
         "qwen_loaded": get_visual_observer.cache_info().currsize > 0,
+        "readiness": _READINESS["state"],
     }
+
+
+@app.get("/api/ready")
+def ready():
+    body = {
+        "ready": _READINESS["state"] == "ready",
+        "state": _READINESS["state"],
+        "detail": _READINESS["detail"],
+        "warmup_seconds": _READINESS["warmup_seconds"],
+        "cv_loaded": get_cv_pipeline.cache_info().currsize > 0,
+    }
+    return JSONResponse(body, status_code=200 if body["ready"] else 503)
 
 
 @app.post("/api/analyze")
@@ -264,7 +321,9 @@ async def analyze_endpoint(
         raise HTTPException(status_code=400, detail="The uploaded image is empty")
     image = prepare_image(data)
     try:
-        return await run_in_threadpool(analyze_sync, image, include_vlm)
+        result = await run_in_threadpool(analyze_sync, image, include_vlm)
+        _mark_ready()
+        return result
     except Exception as exc:
         # Do not expose full stack traces to the web client.
         raise HTTPException(

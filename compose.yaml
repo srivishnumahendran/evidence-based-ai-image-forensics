@@ -1,0 +1,28 @@
+# TraceLens local stack: one container serving the React build + FastAPI CPU inference.
+#   docker compose up --build -d      then open http://127.0.0.1:8502/
+# No database or cache service yet: no feature needs persistence.
+name: tracelens
+
+services:
+  tracelens:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tracelens:local
+    platform: linux/amd64          # lockfile is resolved for x86_64 (Intel Mac, x86 EC2)
+    ports:
+      - "127.0.0.1:8502:8502"      # loopback only on the laptop; revisit for AWS
+    environment:
+      TRACELENS_ENABLE_VLM: "0"    # Qwen needs a CUDA GPU; off for CPU deployment
+      TRACELENS_WARMUP: "1"        # load models + one inference at startup
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8502/api/ready', timeout=5).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 3
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 2g               # ~0.7 GB RSS measured natively; headroom for 2048-px uploads
