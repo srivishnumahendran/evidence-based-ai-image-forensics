@@ -12,6 +12,13 @@ services:
     environment:
       TRACELENS_ENABLE_VLM: "0"
       TRACELENS_WARMUP: "1"
+      # Public-demo guards (see api_server.py): at most 2 analyses in flight (running + queued);
+      # 20 analyses per client IP per minute. Extra requests get HTTP 429 with Retry-After.
+      TRACELENS_MAX_PENDING_ANALYSES: "2"
+      TRACELENS_RATE_LIMIT_PER_MINUTE: "20"
+      # Trust X-Forwarded-For so the rate limit sees real client IPs. Safe only because port
+      # 8502 is not published: the sole client of this container is Caddy.
+      FORWARDED_ALLOW_IPS: "*"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8502/api/ready', timeout=5).status == 200 else 1)"]
       interval: 15s
@@ -21,8 +28,8 @@ services:
     deploy:
       resources:
         limits:
-          # 2 GB instance. Measured: 436 MiB idle; highest kernel peak 1146 MiB with 4 concurrent
-          # ~19 MP uploads (includes reclaimable page cache). See docs/EVIDENCE.md.
+          # 2 GB instance. Measured in Docker on the Mac: ~0.44 GiB idle; kernel peak 1146 MiB
+          # with 4 concurrent ~19 MP uploads before the in-flight cap existed (docs/EVIDENCE.md).
           memory: 1536m
     logging:
       driver: json-file
@@ -35,13 +42,14 @@ services:
       tracelens:
         condition: service_healthy
     ports:
-      - "${TRACELENS_HTTP_BIND:-80}:80"
-      - "${TRACELENS_HTTPS_BIND:-443}:443"
+      - "${TRACELENS_HTTP_BIND:-80}:80"      # HTTP-01 challenges + redirect to HTTPS
+      - "${TRACELENS_HTTPS_BIND:-443}:443"   # HTTPS (TCP only)
     environment:
       TRACELENS_SITE_ADDRESS: ${TRACELENS_SITE_ADDRESS:?set TRACELENS_SITE_ADDRESS in .env}
+      TRACELENS_ACME_CA: ${TRACELENS_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data           # TLS certificates; keep across restarts (Let's Encrypt rate limits)
+      - caddy_data:/data           # certificates + ACME account; keep across restarts/re-deploys
       - caddy_config:/config
     deploy:
       resources:

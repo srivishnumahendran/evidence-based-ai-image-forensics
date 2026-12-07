@@ -10,6 +10,7 @@ import logging
 import os
 import threading
 import time
+from collections import deque
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -22,7 +23,7 @@ os.environ.setdefault("HF_PARALLEL_LOADING_WORKERS", "2")
 import torch
 import numpy as np
 import cv2
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
@@ -48,6 +49,30 @@ VLM_ENABLED = os.environ.get("TRACELENS_ENABLE_VLM", "0") == "1"
 # Load models and run one inference at startup so the first user request is warm.
 WARMUP_ON_START = os.environ.get("TRACELENS_WARMUP", "0") == "1"
 LOGGER = logging.getLogger("tracelens")
+# Public-demo guards. In-flight analyses (running + queued for the model lock) are capped so a
+# few large uploads cannot pile up decoded images in memory; extra requests get 429 at once.
+MAX_PENDING_ANALYSES = max(1, int(os.environ.get("TRACELENS_MAX_PENDING_ANALYSES", "2")))
+# Per-client analyses per minute (0 = off). Behind Caddy the client is the X-Forwarded-For
+# address, which uvicorn trusts only from FORWARDED_ALLOW_IPS.
+RATE_LIMIT_PER_MINUTE = max(0, int(os.environ.get("TRACELENS_RATE_LIMIT_PER_MINUTE", "0")))
+_pending_analyses = 0  # mutated only on the event loop thread
+_recent_requests = {}
+
+
+def _rate_limited(client):
+    if RATE_LIMIT_PER_MINUTE == 0:
+        return False
+    now = time.monotonic()
+    if len(_recent_requests) > 10_000:  # bound memory: forget idle clients
+        for key in [k for k, q in _recent_requests.items() if not q or now - q[-1] > 60]:
+            del _recent_requests[key]
+    window = _recent_requests.setdefault(client, deque())
+    while window and now - window[0] > 60:
+        window.popleft()
+    if len(window) >= RATE_LIMIT_PER_MINUTE:
+        return True
+    window.append(now)
+    return False
 
 # Liveness (/api/health) only means the process answers HTTP. Readiness (/api/ready)
 # means both checkpoints are loaded AND a complete inference has succeeded.
@@ -308,28 +333,51 @@ def ready():
 
 @app.post("/api/analyze")
 async def analyze_endpoint(
+    request: Request,
     file: UploadFile = File(...),
     include_vlm: bool = Form(False),
 ):
-    if file.content_type not in SUPPORTED_TYPES:
-        raise HTTPException(status_code=415, detail="Upload a PNG, JPEG or WebP image")
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
-    await file.close()
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Image exceeds the 20 MB limit")
-    if not data:
-        raise HTTPException(status_code=400, detail="The uploaded image is empty")
-    image = prepare_image(data)
+    global _pending_analyses
+    client = request.client.host if request.client else "unknown"
+    if _rate_limited(client):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many analyses from this address. Please wait a minute and try again.",
+            headers={"Retry-After": "60"},
+        )
+    if _pending_analyses >= MAX_PENDING_ANALYSES:
+        raise HTTPException(
+            status_code=429,
+            detail="The server is busy analysing other images. Please retry in a few seconds.",
+            headers={"Retry-After": "5"},
+        )
+    _pending_analyses += 1
     try:
+        if file.content_type not in SUPPORTED_TYPES:
+            raise HTTPException(status_code=415, detail="Upload a PNG, JPEG or WebP image")
+        data = await file.read(MAX_UPLOAD_BYTES + 1)
+        await file.close()
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Image exceeds the 20 MB limit")
+        if not data:
+            raise HTTPException(status_code=400, detail="The uploaded image is empty")
+        # Decode off the event loop so a 20 MP upload cannot stall /api/ready or other requests.
+        image = await run_in_threadpool(prepare_image, data)
+        del data
         result = await run_in_threadpool(analyze_sync, image, include_vlm)
         _mark_ready()
         return result
+    except HTTPException:
+        raise
     except Exception as exc:
         # Do not expose full stack traces to the web client.
+        LOGGER.exception("Analysis failed")
         raise HTTPException(
             status_code=500,
             detail=f"CV inference failed: {type(exc).__name__}. Check the server log.",
         ) from exc
+    finally:
+        _pending_analyses -= 1
 
 
 @app.get("/forensicslab-icon.svg", include_in_schema=False)

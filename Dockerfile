@@ -49,5 +49,8 @@ EXPOSE 8502
 HEALTHCHECK --interval=15s --timeout=6s --start-period=120s --retries=3 \
   CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8502/api/ready', timeout=5).status == 200 else 1)"]
 
-# One worker: each worker loads its own copy of both models (~0.7 GB RSS measured natively).
-CMD ["uvicorn", "api_server:app", "--host", "0.0.0.0", "--port", "8502", "--workers", "1"]
+# One worker: each worker loads its own copy of both models (~0.45 GiB idle in the container).
+# Connection cap + short keep-alive bound slow or abusive clients (analysis itself is capped
+# in-app by TRACELENS_MAX_PENDING_ANALYSES).
+CMD ["uvicorn", "api_server:app", "--host", "0.0.0.0", "--port", "8502", "--workers", "1", \
+     "--limit-concurrency", "32", "--timeout-keep-alive", "5"]

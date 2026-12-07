@@ -1,17 +1,44 @@
-# TraceLens reverse proxy. TRACELENS_SITE_ADDRESS is a domain (automatic HTTPS via Let's Encrypt),
-# e.g. tracelens.example.com, or ":80" for plain HTTP (local testing only).
+# TraceLens reverse proxy with publicly trusted HTTPS on the server's public IPv4 address.
+#
+# TRACELENS_SITE_ADDRESS: the Lightsail static IP (e.g. 203.0.113.10), or later a domain name.
+# Caddy's DEFAULT for an IP address is its internal (untrusted) CA, so the issuer is set
+# explicitly: Let's Encrypt only issues IP-address certificates under the "shortlived"
+# profile (~6 days; generally available since 2026-01-15). Caddy (2.8+: IP certs, 2.10+:
+# ACME profiles) renews automatically via ARI and hot-swaps the certificate; certificates
+# persist in the caddy_data volume. Verified against Pebble with Caddy 2.11.9 (docs/EVIDENCE.md).
+# TRACELENS_ACME_CA: Let's Encrypt production by default; staging only for a rehearsal.
 {
 	admin off
+	# Browsers send no SNI for an IP-literal URL, and behind Lightsail NAT + Docker port
+	# forwarding Caddy only sees its container-internal address. Without this, every
+	# handshake fails (reproduced with Pebble: docs/EVIDENCE.md).
+	default_sni {$TRACELENS_SITE_ADDRESS}
+	servers {
+		# Bound slow clients: a 20 MB upload at ~0.5 Mbit/s still fits in read_body.
+		timeouts {
+			read_header 10s
+			read_body 5m
+			write 5m
+			idle 2m
+		}
+		# HTTP/3 needs UDP 443, which the firewall does not open.
+		protocols h1 h2
+	}
 }
 
 {$TRACELENS_SITE_ADDRESS} {
-	# The app itself rejects > 20 MiB with a JSON 413; this stops anything far larger
-	# before it reaches Python.
+	tls {
+		issuer acme {
+			dir {$TRACELENS_ACME_CA}
+			profile shortlived
+		}
+	}
+
+	# The app rejects > 20 MiB with a JSON 413; this stops anything far larger before Python.
 	request_body {
 		max_size 25MB
 	}
 
-	# Analysis responses are ~3.7 MB of base64 PNGs; compression trims transfer.
 	encode zstd gzip
 
 	reverse_proxy tracelens:8502
