@@ -66,10 +66,20 @@ if lsof -t -i :8502 -sTCP:LISTEN >/dev/null 2>&1 && ! docker compose ps -q trace
 fi
 
 log "Build"
+# Image inputs must be committed so the image can be traced to one commit (label + release tag).
+IMAGE_INPUTS=(api_server.py server src frontend Dockerfile .dockerignore requirements-docker.txt requirements-docker.lock.txt)
+export TRACELENS_REVISION; TRACELENS_REVISION=$(git rev-parse HEAD)
+if [ -n "$(git status --porcelain -- "${IMAGE_INPUTS[@]}")" ]; then
+  TRACELENS_REVISION="$TRACELENS_REVISION-dirty"
+  note "WARNING: uncommitted image inputs; image labelled $TRACELENS_REVISION and NOT releasable"
+fi
+note "source revision: $TRACELENS_REVISION"
 start=$SECONDS
 docker compose build 2>&1 | tee "$OUT/build.log" | tail -5
 note "build seconds: $(( SECONDS - start ))"
 note "image size: $(docker image inspect tracelens:local --format '{{.Size}}' | awk '{printf "%.0f MB (%.2f GiB)", $1/1e6, $1/2^30}')"
+note "image ID: $(docker image inspect tracelens:local --format '{{.Id}}')"
+note "image revision label: $(docker image inspect tracelens:local --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
 docker history --format '{{.Size}}\t{{.CreatedBy}}' tracelens:local | cut -c1-140 > "$OUT/image_layers.txt"
 
 log "True cold start (warm-up disabled): first request pays model load"
@@ -109,6 +119,18 @@ tail -32 "$OUT/verify_api_first.txt"
 note "memory during API checks: $(memory_report "$OUT/mem_samples.txt")"
 note "API checks (first run): ${API1:-passed}"
 
+log "Inside the container: CPU-only import hygiene and installed packages"
+docker compose exec -T tracelens python - <<'PY' | tee -a "$OUT/summary.txt" || IMPORTS=failed
+import sys, importlib.util, api_server, torch
+optional = ("datasets", "pyarrow", "sklearn", "clearml", "transformers", "qwen_vl_utils", "bitsandbytes", "accelerate")
+loaded = [m for m in optional if m in sys.modules]
+installed = [m for m in optional if importlib.util.find_spec(m)]
+print(f"torch {torch.__version__}, CUDA build: {torch.version.cuda}, cuda available: {torch.cuda.is_available()}")
+print(f"optional packages imported: {loaded or 'none'}; installed: {installed or 'none'}")
+sys.exit(1 if loaded or installed or torch.version.cuda else 0)
+PY
+note "import hygiene: ${IMPORTS:-passed}"
+
 log "Browser journey against the container"
 serving_process
 before=$(docker compose logs --no-color tracelens 2>/dev/null | grep -c 'POST /api/analyze' || true)
@@ -119,6 +141,9 @@ if command -v node >/dev/null && [ -d "/Applications/Google Chrome.app" ]; then
   after=$(docker compose logs --no-color tracelens 2>/dev/null | grep -c 'POST /api/analyze' || true)
   note "container log POST /api/analyze lines during journey: $(( after - before ))"
   note "browser journey: ${BROWSER:-passed}"
+  node tests/e2e/request_behaviour.mjs $BASE/ "$SAMPLE" outputs/vlm/step78_live_crops/image_0_original.png "$OUT/request_behaviour" > "$OUT/request_behaviour.txt" || REQUESTS=failed
+  tail -2 "$OUT/request_behaviour.txt"
+  note "request behaviour (stale responses, stop waiting, timeout, 429, network): ${REQUESTS:-passed}"
 else
   note "browser journey: NOT RUN (needs node + Google Chrome)"
 fi
@@ -133,5 +158,20 @@ note "API checks (after restart): ${API2:-passed}"
 note "container started at: $(docker inspect -f '{{.State.StartedAt}}' "$CID") (same container id $CID)"
 
 docker compose logs --no-color tracelens > "$OUT/container.log" 2>&1
+
+if [ -z "${API1:-}${API2:-}${BROWSER:-}${REQUESTS:-}${IMPORTS:-}" ] && [[ "$TRACELENS_REVISION" != *-dirty ]]; then
+  log "Release archive (exactly what ship-image.sh deploys)"
+  TAG=$(git rev-parse --short=12 HEAD)
+  REL=outputs/api/release; mkdir -p "$REL"
+  docker tag tracelens:local "tracelens:$TAG"
+  docker save "tracelens:$TAG" | gzip -n -1 > "$REL/tracelens-$TAG.tar.gz"
+  (cd "$REL" && shasum -a 256 "tracelens-$TAG.tar.gz" > "tracelens-$TAG.tar.gz.sha256")
+  printf '{"tag": "%s", "revision": "%s", "image_id": "%s", "archive": "%s", "archive_sha256": "%s", "archive_bytes": %s, "verify_evidence": "%s"}\n' \
+    "$TAG" "$TRACELENS_REVISION" "$(docker image inspect tracelens:local --format '{{.Id}}')" "$REL/tracelens-$TAG.tar.gz" \
+    "$(cut -d' ' -f1 "$REL/tracelens-$TAG.tar.gz.sha256")" "$(stat -f %z "$REL/tracelens-$TAG.tar.gz")" "$OUT" > "$REL/tracelens-$TAG.json"
+  tee -a "$OUT/summary.txt" < "$REL/tracelens-$TAG.json"
+else
+  note "No release archive: a check failed or the image inputs were uncommitted."
+fi
 log "Done. Evidence in $OUT. Container left running at $BASE/ (stop: docker compose down)"
-[ -z "${API1:-}${API2:-}${BROWSER:-}" ]
+[ -z "${API1:-}${API2:-}${BROWSER:-}${REQUESTS:-}${IMPORTS:-}" ]

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # TraceLens: React frontend + FastAPI CPU inference in one Linux image.
-#   docker compose up --build        (see docs/BUILD_STATUS.md)
+#   docker compose up --build        (see README.md)
 # Stage 1 builds frontend/dist; stage 2 builds a Python venv; stage 3 is the runtime.
 
 ############################ 1. Frontend build ############################
@@ -36,14 +36,22 @@ RUN useradd --create-home --uid 10001 tracelens
 WORKDIR /app
 
 COPY --from=python-deps /opt/venv /opt/venv
-# Application code and only the two checkpoints the API loads (sizes/hashes in docs/EVIDENCE.md).
+# Application code (server/ = web service, src/ = research models) and only the two checkpoints the API loads (sizes/hashes in docs/EVIDENCE.md).
 COPY api_server.py ./
+COPY server/ ./server/
 COPY src/ ./src/
 COPY checkpoints/deit_tiny_detector.pt checkpoints/deit_region_calibrated.pt ./checkpoints/
 COPY --from=frontend /build/frontend/dist ./frontend/dist
 
 USER tracelens
 EXPOSE 8502
+
+# Provenance (last, so it never invalidates cached layers): the git commit the image was built
+# from. scripts/verify_docker.sh passes it; deploy/lightsail/ship-image.sh refuses a mismatch.
+ARG TRACELENS_REVISION=unknown
+LABEL org.opencontainers.image.title="TraceLens" \
+      org.opencontainers.image.source="https://github.com/srivishnumahendran/evidence-based-ai-image-forensics" \
+      org.opencontainers.image.revision="${TRACELENS_REVISION}"
 
 # Healthy = models loaded AND a warm-up inference succeeded (not merely "process up").
 HEALTHCHECK --interval=15s --timeout=6s --start-period=120s --retries=3 \

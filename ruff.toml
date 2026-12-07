@@ -1,0 +1,9 @@
+# Lint/format settings for the TraceLens web service (server/, api_server.py, tests/test_server.py).
+# The research code in src/ keeps its original style and is not linted.
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "SIM", "UP"]
+# B008: FastAPI's File(...)/Form(...) parameter defaults are the framework's documented idiom.
+ignore = ["B008"]

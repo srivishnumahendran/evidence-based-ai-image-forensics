@@ -44,6 +44,11 @@
 	reverse_proxy tracelens:8502
 
 	header {
+		# Same-origin only. The one inline script (theme set before first paint, frontend/index.html)
+		# is allowed by hash; tests/test_server.py fails if the script and this hash drift apart.
+		# Evidence images are data: URLs and previews are blob: URLs.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Gbh1rTxJrqXBNDBrTcGfGR0Yim9wHIqwFoPoCSQRVqc='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY

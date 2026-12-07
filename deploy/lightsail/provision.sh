@@ -13,6 +13,9 @@ STATIC_IP=tracelens-ip
 KEY_NAME=tracelens-admin
 KEY_FILE=$HOME/.ssh/tracelens-lightsail
 APPLY=${1:-}
+# Dedicated CLI profile (aws login --profile tracelens); the user-local CLI install is found too.
+export AWS_PROFILE=${AWS_PROFILE:-tracelens}
+export PATH="$PATH:$HOME/aws-cli"
 cd "$(dirname "$0")"
 L() { aws lightsail --region "$REGION" "$@"; }
 

@@ -20,8 +20,8 @@ from src.datasets.clearml_data import (
 )
 
 
-IMAGENET_MEAN = (0.485, 0.456, 0.406)
-IMAGENET_STD = (0.229, 0.224, 0.225)
+# Re-exported for existing imports; the single definition lives in src/constants.py.
+from src.constants import IMAGENET_MEAN, IMAGENET_STD  # noqa: E402,F401
 
 
 def _as_pil(image_value) -> Image.Image:

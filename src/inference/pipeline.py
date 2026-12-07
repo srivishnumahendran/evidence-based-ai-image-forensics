@@ -3,8 +3,7 @@ import torch
 from PIL import Image
 from torchvision import transforms
 
-from src.constants import ARTIFACT_LABELS, ARTIFACT_DISPLAY_NAMES
-from src.datasets.tiny_genimage import IMAGENET_MEAN, IMAGENET_STD
+from src.constants import ARTIFACT_LABELS, ARTIFACT_DISPLAY_NAMES, IMAGENET_MEAN, IMAGENET_STD
 from src.models.deit_forensics import DeiTForensicsModel
 from src.models.deit_forensics_spatial import DeiTForensicsSpatialDecoder
 from src.models.stage1_classifiers import build_stage1_model

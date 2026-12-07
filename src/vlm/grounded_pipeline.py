@@ -6,7 +6,6 @@ import torch
 import numpy as np
 from PIL import Image
 from src.constants import ARTIFACT_LABELS, ARTIFACT_DISPLAY_NAMES
-from qwen_vl_utils import process_vision_info
 
 from src.vlm.report_builder import build_forensic_report
 
@@ -96,6 +95,9 @@ class QwenVisualObserver:
                 tokenize=False,
                 add_generation_prompt=True,
             )
+
+            # Imported here so CV-only inference never needs the optional VLM packages.
+            from qwen_vl_utils import process_vision_info
 
             image_inputs, video_inputs = (
                 process_vision_info(messages)

@@ -6,6 +6,7 @@
 !requirements-docker.txt
 !requirements-docker.lock.txt
 !api_server.py
+!server/
 !src/
 !checkpoints/deit_tiny_detector.pt
 !checkpoints/deit_region_calibrated.pt

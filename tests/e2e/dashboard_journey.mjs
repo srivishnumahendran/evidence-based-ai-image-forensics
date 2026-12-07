@@ -1,131 +1,174 @@
-// Real browser journey through the TraceLens dashboard using the installed Google Chrome.
-// Usage: npm --prefix tests/e2e ci && node tests/e2e/dashboard_journey.mjs <baseUrl> <sampleImage> <outDir>
+// Real browser journey through the TraceLens UI, using the installed Google Chrome with normal
+// certificate validation. Usage:
+//   npm --prefix tests/e2e ci && node tests/e2e/dashboard_journey.mjs <baseUrl> <sampleImage> <outDir>
+// Makes 2 analysis requests (one valid image, one corrupt PNG), so it fits inside the public
+// deployment's per-visitor rate limit. Screenshots and results.json go to <outDir>.
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
 
 const [base, sample, out] = process.argv.slice(2)
+if (!base || !sample || !out) { console.error('usage: dashboard_journey.mjs <baseUrl> <sampleImage> <outDir>'); process.exit(2) }
 fs.mkdirSync(out, { recursive: true })
 const results = []
-const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`) }
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`) }
+const shot = (page, name, opts = {}) => page.screenshot({ path: path.join(out, name), ...opts })
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
-const consoleMsgs = [], pageErrors = [], failedReqs = [], badResponses = []
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', acceptDownloads: true })
+const page = await context.newPage()
+const consoleMsgs = [], pageErrors = [], failedReqs = [], badResponses = [], analyzePosts = []
 page.on('console', m => { if (['error', 'warning'].includes(m.type())) consoleMsgs.push(`${m.type()}: ${m.text()}`) })
 page.on('pageerror', e => pageErrors.push(String(e)))
 page.on('requestfailed', r => failedReqs.push(`${r.method()} ${r.url()} ${r.failure()?.errorText}`))
+page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/analyze')) analyzePosts.push(r.url()) })
 page.on('response', r => { if (r.status() >= 400) badResponses.push(`${r.status()} ${r.request().method()} ${r.url()}`) })
 
-// 1. Page load
+const analyse = page.getByTestId('analyse')
+const fileInput = page.getByTestId('file-input')
+
+// 1. Load, branding, server readiness
 const resp = await page.goto(base, { waitUntil: 'networkidle' })
 check('page loads', resp.status() === 200, `HTTP ${resp.status()}`)
-check('title / heading rendered', (await page.locator('h1').innerText()) === 'AI Image Forensics')
-check('analyse button disabled before upload', await page.locator('.primary-button').isDisabled())
-check('VLM toggle off by default', !(await page.locator('.vlm-toggle input').isChecked()))
-await page.screenshot({ path: path.join(out, '01_initial.png'), fullPage: true })
+check('TraceLens branding in title and header', (await page.title()).startsWith('TraceLens') && (await page.locator('.brand-name').innerText()) === 'TraceLens')
+const favicon = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=icon]').href)).status)
+check('favicon served', favicon === 200, `HTTP ${favicon}`)
+await page.getByTestId('server-status').filter({ hasText: 'Ready' }).waitFor({ timeout: 180_000 })
+check('server status shows ready', true, await page.getByTestId('server-status').innerText())
+check('analyse disabled before an image is chosen', await analyse.isDisabled())
+const vlmToggle = page.getByTestId('vlm-toggle')
+check('VLM switch off and disabled on a CPU server', !(await vlmToggle.isChecked()) && await vlmToggle.isDisabled())
+check('no third-party requests (fonts, analytics)', !(await page.evaluate(() => performance.getEntriesByType('resource').some(e => new URL(e.name).origin !== location.origin))))
+await shot(page, '01_initial.png', { fullPage: true })
 
 // 2. Upload + preview
-await page.locator('input[type=file]').setInputFiles(sample)
+await fileInput.setInputFiles(sample)
 await page.locator('img[alt="Original uploaded image"]').waitFor()
-const previewSrc = await page.locator('img[alt="Original uploaded image"]').getAttribute('src')
-check('preview shown (blob URL)', previewSrc.startsWith('blob:'), previewSrc.slice(0, 30))
-check('file name shown in dropzone', (await page.locator('.upload-description strong').innerText()) === path.basename(sample))
-check('analyse button enabled after upload', await page.locator('.primary-button').isEnabled())
+check('preview shown from a local blob URL', (await page.locator('img[alt="Original uploaded image"]').getAttribute('src')).startsWith('blob:'))
+check('file name shown', (await page.getByTestId('file-name').innerText()) === path.basename(sample))
+check('analyse enabled after upload', await analyse.isEnabled())
 
-// 3. Loading state
+// 3. Loading state, then result
 const t0 = Date.now()
 const analyzeResp = page.waitForResponse(r => r.url().endsWith('/api/analyze'))
-await page.locator('.primary-button').click()
-await page.locator('.primary-button .spinner').waitFor({ timeout: 2000 })
-check('loading state: spinner + "Analysing..." + disabled', (await page.locator('.primary-button').innerText()).includes('Analysing') && await page.locator('.primary-button').isDisabled())
-await page.screenshot({ path: path.join(out, '02_loading.png') })
+await analyse.click()
+await page.getByTestId('run-status').waitFor({ timeout: 2000 })
+check('loading state: busy, disabled, elapsed-time status, stop button', (await analyse.innerText()).includes('Analysing') && await analyse.isDisabled() &&
+  (await analyse.getAttribute('aria-busy')) === 'true' && await page.getByTestId('cancel').isVisible())
+await analyse.click({ force: true, timeout: 1000 }).catch(() => {}) // a repeated click must not send a second request
+await shot(page, '02_loading.png')
 const r1 = await analyzeResp
 const body = await r1.json()
-await page.locator('.metric-primary .metric-main', { hasText: body.verdict }).waitFor()
-const roundTrip = Date.now() - t0
-check('analyze request 200', r1.status() === 200, `round trip in browser ${roundTrip} ms`)
+await page.getByTestId('verdict').waitFor()
+check('analyze request 200', r1.status() === 200, `round trip in browser ${Date.now() - t0} ms`)
+check('repeated click while running sent no extra request', analyzePosts.length === 1, `${analyzePosts.length} POST(s)`)
+check('verdict rendered', (await page.getByTestId('verdict').innerText()) === body.verdict, body.verdict)
+check('score rendered', (await page.getByTestId('score').innerText()).includes((body.ai_probability * 100).toFixed(1) + '%'), await page.getByTestId('score').innerText())
+check('region count rendered', (await page.getByTestId('regions').innerText()) === `${body.evidence_regions} region${body.evidence_regions === 1 ? '' : 's'}`)
+check('top artifact category rendered', (await page.getByTestId('top-category').innerText()).length > 0, await page.getByTestId('top-category').innerText())
+check('7 artifact rows', (await page.getByTestId('artifact-list').locator('li').count()) === 7)
+check('timings shown are the real server values', (await page.getByTestId('timings').innerText()).includes(body.inference_seconds.toFixed(2)))
+check('screen-reader announcement of the result', (await page.getByTestId('announcer').innerText()).includes(body.verdict))
+const overlay = page.getByTestId('evidence-image')
+check('evidence overlay decoded', await overlay.evaluate(img => img.complete && img.naturalWidth > 0 && img.src.startsWith('data:image/png')))
+await shot(page, '03_result.png', { fullPage: true })
 
-// 4. Rendered result
-const verdict = await page.locator('.metric-primary .metric-main').innerText()
-const caption = await page.locator('.metric-primary .metric-caption').innerText()
-check('verdict rendered', verdict === 'AI-generated', verdict)
-check('score caption rendered', caption.includes('96.7%'), caption)
-const regionsText = await page.locator('.metric').nth(2).locator('.metric-main').innerText()
-check('evidence region count rendered', regionsText.replace(/\s+/g, ' ').trim() === '1 region', regionsText)
-check('top artifact category rendered', (await page.locator('.category-metric').innerText()).length > 0, await page.locator('.category-metric').innerText())
-check('7 artifact rows', (await page.locator('.artifact-row').count()) === 7)
-check('header badge "CV only"', (await page.locator('.header-badge').innerText()) === 'CV only')
-const overlay = page.locator('img[alt="Model-selected evidence overlay"]')
-check('evidence overlay image is data:image/png', (await overlay.getAttribute('src')).startsWith('data:image/png'))
-check('evidence overlay image decoded', await overlay.evaluate(img => img.complete && img.naturalWidth > 0), `${await overlay.evaluate(i => i.naturalWidth + 'x' + i.naturalHeight)}`)
-await page.screenshot({ path: path.join(out, '03_result.png'), fullPage: true })
-
-for (const [label, expectSel] of [['Probability map', '.probability-scale'], ['Region outlines', '.boundary-caption'], ['Unaltered crop', 'img[alt="Unaltered evidence crop"]']]) {
-  await page.getByRole('button', { name: label }).click()
-  await page.locator(expectSel).waitFor({ timeout: 3000 })
-  const ok = await page.locator('.image-panel').nth(1).locator('img').evaluate(img => img.complete && img.naturalWidth > 0)
-  check(`evidence view "${label}" renders`, ok)
-  await page.screenshot({ path: path.join(out, `04_view_${label.replace(/\s+/g, '_').toLowerCase()}.png`) })
+// 4. Evidence views, compare, zoom/pan
+for (const label of ['Probability map', 'Region outlines', 'Unaltered crop']) {
+  const tab = page.getByRole('tab', { name: label })
+  if (!(await tab.count())) { check(`evidence view "${label}" available`, label === 'Unaltered crop' && !body.evidence_crop, 'no crop for this image'); continue }
+  await tab.click()
+  const ok = await overlay.evaluate(img => img.complete && img.naturalWidth > 0)
+  check(`evidence view "${label}" renders`, ok && (await tab.getAttribute('aria-selected')) === 'true')
 }
-await page.getByRole('button', { name: 'Overlay' }).click()
-await page.getByRole('button', { name: 'Compare' }).click()
-check('compare slider view opens', await page.locator('.view-switch .active').innerText() === 'Compare')
+await page.getByRole('tab', { name: 'Overlay' }).click()
+await page.getByRole('button', { name: 'Zoom in' }).click()
+await page.getByRole('button', { name: 'Zoom in' }).click()
+check('zoom in', (await page.getByTestId('zoom-level').innerText()) === '156%', await page.getByTestId('zoom-level').innerText())
+const frame = page.locator('.frame').first()
+const before = await page.locator('.frame-content').first().getAttribute('style')
+const box = await frame.boundingBox()
+await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 40, { steps: 5 }); await page.mouse.up()
+const after = await page.locator('.frame-content').first().getAttribute('style')
+check('drag pans the zoomed image (both panels stay in sync)', before !== after && after === await page.locator('.frame-content').nth(1).getAttribute('style'), after)
+await frame.focus(); await page.keyboard.press('0')
+check('keyboard 0 resets zoom', (await page.getByTestId('zoom-level').innerText()) === '100%')
+await page.keyboard.press('+')
+check('keyboard + zooms', (await page.getByTestId('zoom-level').innerText()) === '125%')
+await page.getByRole('button', { name: 'Reset zoom' }).click()
+await page.getByTestId('compare').click()
+await page.getByTestId('compare-slider').fill('25')
+check('compare slider view', await page.locator('.compare-top').evaluate(el => el.style.clipPath.includes('75%')))
+await shot(page, '04_compare.png')
 await page.getByRole('button', { name: 'Side by side' }).click()
-const reportHeads = await page.locator('.report-paragraph h3').allInnerTexts()
-check('report sections rendered', reportHeads.length >= 3, reportHeads.join(' | '))
-const vlmDefault = await page.locator('.vlm-answer').innerText()
-check('VLM card (VLM off)', vlmDefault.length > 0, vlmDefault)
 
-// 5. VLM requested on a server where it is disabled
-await page.locator('.vlm-toggle input').check()
-await page.locator('.primary-button').click()
-const r2 = await page.waitForResponse(r => r.url().endsWith('/api/analyze'))
-const body2 = await r2.json()
-await page.locator('.metric-primary .metric-main', { hasText: 'AI-generated' }).waitFor()
-await page.waitForTimeout(300)
-const vlmText = await page.locator('.vlm-answer').innerText()
-check('API returned vlm_error when VLM requested', !!body2.vlm_error, body2.vlm_error)
-check('disabled-VLM reason shown on VLM card', vlmText.toLowerCase().includes('disabled'), vlmText)
-await page.locator('#vlm').screenshot({ path: path.join(out, '05_vlm_requested.png') })
-await page.locator('.vlm-toggle input').uncheck()
+// 5. Report download + VLM status
+const sections = await page.getByTestId('report').locator('h3').allInnerTexts()
+check('report sections rendered', sections.length >= 3, sections.join(' | '))
+const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-report').click()])
+const reportPath = path.join(out, download.suggestedFilename())
+await download.saveAs(reportPath)
+const reportText = fs.readFileSync(reportPath, 'utf8')
+check('report downloads with image name and full text', download.suggestedFilename() === `tracelens-report-${path.basename(sample).replace(/\.[^.]+$/, '')}.txt` &&
+  reportText.startsWith('TraceLens analysis report') && reportText.includes(body.report.split('\n')[0]), download.suggestedFilename())
+const vlmText = await page.getByTestId('vlm-text').innerText()
+check('VLM panel explains it is unavailable on this server', /not available/i.test(vlmText), vlmText.slice(0, 80))
 
-// 6. Invalid uploads
-await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
-let err = await page.locator('.error-message').innerText()
-check('client rejects .txt', err.includes('PNG, JPG or WebP'), err)
-await page.locator('input[type=file]').setInputFiles({ name: 'corrupt.png', mimeType: 'image/png', buffer: Buffer.from('not really a png') })
-check('error cleared on new valid-type file', (await page.locator('.error-message').count()) === 0)
-await page.locator('.primary-button').click()
-await page.locator('.error-message').waitFor()
-err = await page.locator('.error-message').innerText()
-check('server error for corrupt PNG shown', err.includes('Cannot decode'), err)
-check('button usable again after error', await page.locator('.primary-button').isEnabled())
-await page.screenshot({ path: path.join(out, '06_invalid_corrupt.png') })
-await page.locator('input[type=file]').setInputFiles({ name: 'empty.png', mimeType: 'image/png', buffer: Buffer.alloc(0) })
-await page.locator('.primary-button').click()
-await page.locator('.error-message', { hasText: 'empty' }).waitFor({ timeout: 10000 }).catch(() => {})
-err = await page.locator('.error-message').innerText().catch(() => '')
-check('server error for empty file shown', err.includes('empty'), err)
-await page.locator('input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.alloc(21 * 1024 * 1024) })
-err = await page.locator('.error-message').innerText()
-check('client rejects >20MB', err.includes('20 MB'), err)
-await page.getByRole('button', { name: 'Clear' }).click().catch(() => {})
+// 6. Theme
+await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+check('dark theme applied', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark')
+await shot(page, '05_dark.png', { fullPage: true })
+await page.getByRole('button', { name: 'Switch to light theme' }).click()
 
-// 7. Mobile viewport smoke
+// 7. Invalid inputs
+await fileInput.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+let err = await page.getByTestId('input-error').innerText()
+check('client rejects a .txt file', err.includes('PNG, JPEG or WebP'), err)
+check('previous result kept after a rejected file', await page.getByTestId('verdict').isVisible())
+await fileInput.setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.alloc(21 * 1024 * 1024) })
+check('client rejects > 20 MB', (await page.getByTestId('input-error').innerText()).includes('20 MB'))
+await fileInput.setInputFiles({ name: 'empty.png', mimeType: 'image/png', buffer: Buffer.alloc(0) })
+check('client rejects an empty file', (await page.getByTestId('input-error').innerText()).includes('empty'))
+await fileInput.setInputFiles({ name: 'corrupt.png', mimeType: 'image/png', buffer: Buffer.from('not really a png') })
+check('selecting a new image clears the old result and error', !(await page.getByTestId('input-error').count()) && !(await page.getByTestId('verdict').count()))
+await analyse.click()
+await page.getByTestId('run-error').waitFor()
+err = await page.getByTestId('run-error').innerText()
+check('server error for a corrupt PNG shown', err.includes('Cannot decode'), err)
+check('analyse usable again after an error', await analyse.isEnabled())
+await shot(page, '06_invalid_corrupt.png')
+await page.getByRole('button', { name: 'Clear' }).click()
+
+// 8. Mobile: menu behaviour and layout
 await page.setViewportSize({ width: 390, height: 844 })
-await page.screenshot({ path: path.join(out, '07_mobile.png'), fullPage: false })
+await page.evaluate(() => window.scrollTo(0, 0))
+const menu = page.getByRole('button', { name: 'Open menu' })
+check('mobile menu button visible, nav hidden', await menu.isVisible() && !(await page.locator('#site-nav').isVisible()))
+await menu.click()
+check('menu opens with aria-expanded=true', (await page.getByRole('button', { name: 'Close menu' }).getAttribute('aria-expanded')) === 'true' && await page.locator('#site-nav').isVisible())
+await shot(page, '07_mobile_menu.png')
+await page.keyboard.press('Escape')
+check('Escape closes the menu and returns focus to the button', !(await page.locator('#site-nav').isVisible()) &&
+  (await page.evaluate(() => document.activeElement?.getAttribute('aria-controls'))) === 'site-nav')
+await page.getByRole('button', { name: 'Open menu' }).click()
+await page.locator('#site-nav').getByRole('link', { name: 'Method' }).click()
+check('choosing a link closes the menu', !(await page.locator('#site-nav').isVisible()))
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+check('no horizontal overflow at 390 px', overflow <= 0, `${overflow}px`)
+await page.evaluate(() => window.scrollTo(0, 0))
+await shot(page, '08_mobile.png')
 
 // Console / network
-const expected400 = badResponses.filter(s => /^(400|413|415) POST .*\/api\/analyze$/.test(s))
-const unexpected = badResponses.filter(s => !expected400.includes(s))
+const deliberate = badResponses.filter(s => /^400 POST .*\/api\/analyze$/.test(s))
+const unexpected = badResponses.filter(s => !deliberate.includes(s))
 check('no uncaught page errors', pageErrors.length === 0, pageErrors.join(' | '))
 check('no failed network requests', failedReqs.length === 0, failedReqs.join(' | '))
-check('no unexpected HTTP errors (only the deliberate invalid uploads)', unexpected.length === 0, `deliberate=${expected400.length}; unexpected=${unexpected.join(' | ')}`)
-const unexpectedConsole = consoleMsgs.filter(m => !/Failed to load resource: the server responded with a status of 40[0-9]/.test(m))
-check('no unexpected console errors/warnings', unexpectedConsole.length === 0, `all console: ${JSON.stringify(consoleMsgs)}`)
+check('no unexpected HTTP errors (only the deliberate corrupt upload)', unexpected.length === 0 && deliberate.length === 1, `deliberate=${deliberate.length}; unexpected=${unexpected.join(' | ')}`)
+const unexpectedConsole = consoleMsgs.filter(m => !/Failed to load resource: the server responded with a status of 400/.test(m))
+check('no unexpected console errors/warnings', unexpectedConsole.length === 0, JSON.stringify(consoleMsgs))
 
-fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ base, results, consoleMsgs, pageErrors, failedReqs, badResponses, roundTripMs: roundTrip }, null, 2))
+fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ base, results, consoleMsgs, pageErrors, failedReqs, badResponses, analyzePosts: analyzePosts.length }, null, 2))
 await browser.close()
 const failed = results.filter(r => !r.ok).length
 console.log(`\n${results.length - failed}/${results.length} passed`)

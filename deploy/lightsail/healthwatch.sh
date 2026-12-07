@@ -1,35 +1,96 @@
 #!/usr/bin/env bash
 # TraceLens host watchdog, run every 5 minutes by /etc/cron.d/tracelens-healthwatch.
-# Logs one line per run to the journal:  journalctl -t tracelens-healthwatch --since today
-#  - public HTTPS readiness with FULL certificate verification (system trust store),
-#    connecting to 127.0.0.1 while validating the certificate for the public IP/name;
-#  - certificate expiry (Caddy renews ~2 days before expiry; < 1 day left means renewal is failing);
-#  - Docker health: restart the app if unhealthy (restart: unless-stopped only covers crashes);
-#  - disk usage.
+#   journalctl -t tracelens-healthwatch --since today
+#
+# It checks two layers separately and only acts on the one that failed:
+#   APP   Docker health of the tracelens container (= /api/ready inside the container, no TLS).
+#         Unhealthy or stopped -> restart the app container, at most MAX_RESTARTS times per
+#         RESTART_WINDOW_H hours. After that it stops restarting and logs ESCALATE.
+#   EDGE  Caddy running, then public HTTPS with full certificate verification, connecting to
+#         127.0.0.1 but validating the certificate for the public IP. A TLS, certificate or
+#         proxy failure NEVER restarts the app: restarting cannot fix it and would only cause
+#         outages. Caddy is restarted only if its container is not running (same budget).
+#         Certificate expiry under 24 h is logged as a renewal failure, with an ACME
+#         reachability probe to tell a network problem from a CA-side problem.
+# Exit status: 0 OK, 1 degraded (logged), 2 misconfigured.
 set -uo pipefail
-cd /opt/tracelens || exit 1
-SITE=$(grep -E '^TRACELENS_SITE_ADDRESS=' .env | cut -d= -f2-)
+
+DIR=${TRACELENS_DIR:-/opt/tracelens}
+STATE=${TRACELENS_HEALTHWATCH_STATE:-$DIR/.healthwatch-restarts}
+MAX_RESTARTS=${MAX_RESTARTS:-3}
+RESTART_WINDOW_H=${RESTART_WINDOW_H:-6}
+CERT_WARN_H=${CERT_WARN_H:-24}
+ACME_DIRECTORY=${ACME_DIRECTORY:-https://acme-v02.api.letsencrypt.org/directory}
+
 say() { logger -t tracelens-healthwatch -- "$*"; }
+cd "$DIR" 2>/dev/null || { say "CONFIG cannot cd to $DIR"; exit 2; }
+SITE=$(grep -E '^TRACELENS_SITE_ADDRESS=' .env 2>/dev/null | cut -d= -f2-)
+[ -n "$SITE" ] || { say "CONFIG TRACELENS_SITE_ADDRESS missing in $DIR/.env"; exit 2; }
+now=$(date +%s)
+
+# Restart budget: one timestamp per restart; entries older than the window are forgotten.
+touch "$STATE"
+recent=$(awk -v cutoff=$(( now - RESTART_WINDOW_H * 3600 )) '$1 >= cutoff' "$STATE")
+printf '%s\n' "$recent" | sed '/^$/d' > "$STATE"
+used=$(grep -c . "$STATE" || true)
+
+bounded_restart() {  # bounded_restart <service> <reason>
+  if [ "$used" -ge "$MAX_RESTARTS" ]; then
+    say "ESCALATE $1 $2, but $used restarts in the last ${RESTART_WINDOW_H}h: NOT restarting. Investigate: docker compose logs --tail 200 $1"
+    return 1
+  fi
+  say "RECOVER restarting $1 ($2); restart $(( used + 1 ))/$MAX_RESTARTS in ${RESTART_WINDOW_H}h"
+  echo "$now $1" >> "$STATE"; used=$(( used + 1 ))
+  docker compose restart "$1" >/dev/null 2>&1 || docker compose up -d "$1" >/dev/null 2>&1
+}
 
 status=OK
-ready=$(curl -sS --max-time 15 --connect-to "$SITE:443:127.0.0.1:443" -o /dev/null -w '%{http_code}' "https://$SITE/api/ready" 2>&1) || status=FAIL
-[ "$ready" = 200 ] || status=FAIL
 
-cert_end=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:443 -noservername 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
-cert_left_h=unknown
-if [ -n "$cert_end" ]; then
-  cert_left_h=$(( ( $(date -d "$cert_end" +%s) - $(date +%s) ) / 3600 ))
-  [ "$cert_left_h" -lt 24 ] && status=FAIL && say "WARNING certificate expires in ${cert_left_h}h (renewal failing?): docker compose logs caddy"
+# ---- APP layer (independent of TLS) ----
+app_cid=$(docker compose ps -q tracelens 2>/dev/null)
+app_health=$( [ -n "$app_cid" ] && docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$app_cid" 2>/dev/null || echo missing)
+case "$app_health" in
+  running/healthy) ;;
+  running/starting) status=DEGRADED; say "APP starting (models warming up); no action" ;;
+  *) status=DEGRADED; bounded_restart tracelens "app health $app_health" ;;
+esac
+
+# ---- EDGE layer: proxy, TLS, certificate ----
+caddy_cid=$(docker compose ps -q caddy 2>/dev/null)
+caddy_state=$( [ -n "$caddy_cid" ] && docker inspect -f '{{.State.Status}}' "$caddy_cid" 2>/dev/null || echo missing)
+edge=unknown
+if [ "$caddy_state" != running ]; then
+  status=DEGRADED; edge="proxy-$caddy_state"
+  bounded_restart caddy "proxy container $caddy_state"
+else
+  code=$(curl -sS --max-time 15 --connect-to "$SITE:443:127.0.0.1:443" -o /dev/null -w '%{http_code}' "https://$SITE/api/ready" 2>/dev/null)
+  rc=$?
+  case $rc in
+    0)  if [ "$code" = 200 ]; then edge=ok
+        elif [ "$app_health" = running/healthy ]; then edge="proxy-http-$code"; status=DEGRADED; say "EDGE proxy returned HTTP $code although the app is healthy: docker compose logs --tail 100 caddy"
+        else edge="app-http-$code"; fi ;;
+    35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
+        edge="tls-curl-$rc"; status=DEGRADED
+        say "TLS certificate/handshake failure (curl exit $rc). App not restarted. Check: docker compose logs --tail 200 caddy | grep -i -E 'certificate|acme|tls'" ;;
+    7)  edge=proxy-refused; status=DEGRADED; say "EDGE connection to 127.0.0.1:443 refused although Caddy is running: docker compose logs caddy" ;;
+    28) edge=timeout; status=DEGRADED; say "EDGE HTTPS readiness timed out (app health: $app_health)" ;;
+    *)  edge="curl-$rc"; status=DEGRADED; say "EDGE HTTPS check failed (curl exit $rc)" ;;
+  esac
 fi
 
-health=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q tracelens)" 2>/dev/null || echo missing)
-if [ "$health" = unhealthy ]; then
-  say "app unhealthy: restarting tracelens container"
-  docker compose restart tracelens >/dev/null 2>&1
-  status=RESTARTED
+cert_left_h=unknown
+cert_end=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:443 -noservername 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+if [ -n "$cert_end" ]; then
+  cert_left_h=$(( ( $(date -d "$cert_end" +%s) - now ) / 3600 ))
+  if [ "$cert_left_h" -lt "$CERT_WARN_H" ]; then
+    status=DEGRADED
+    if curl -sS --max-time 10 -o /dev/null "$ACME_DIRECTORY" 2>/dev/null; then acme=reachable; else acme=UNREACHABLE; fi
+    say "CERT expires in ${cert_left_h}h: renewal is failing (Let's Encrypt API $acme from this host). App not restarted. Check: docker compose logs caddy | grep -i -E 'renew|acme|error'"
+  fi
 fi
 
 disk=$(df --output=pcent / | tail -1 | tr -dc '0-9')
-[ "$disk" -ge 85 ] && say "WARNING disk ${disk}% used: docker image prune -a --filter until=168h"
+[ "${disk:-0}" -ge 85 ] && { status=DEGRADED; say "DISK ${disk}% used: docker image prune -a --filter until=168h"; }
 
-say "$status ready=$ready cert_hours_left=$cert_left_h app_health=$health disk=${disk}% mem_avail_mb=$(free -m | awk '/Mem:/ {print $7}') load=$(cut -d' ' -f1-3 /proc/loadavg)"
+say "$status app=$app_health edge=$edge cert_hours_left=$cert_left_h restarts_${RESTART_WINDOW_H}h=$used/$MAX_RESTARTS disk=${disk}% mem_avail_mb=$(free -m | awk '/Mem:/ {print $7}') load=$(cut -d' ' -f1-3 /proc/loadavg)"
+[ "$status" = OK ]
