@@ -222,3 +222,87 @@ Run as a separate Compose project (`tracelens-deploytest`), with Caddy 2.11.9 in
 | Repository location | Moved: `srivishnu06/…` → **`srivishnumahendran/evidence-based-ai-image-forensics`** (GitHub redirect notice on push); `origin` updated. Public repository, default branch `main` |
 | Push | `git push -u origin tracelens/dev` (normal push, no force), using the existing macOS keychain credential |
 | Pull request | **Draft PR #1**: https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/pull/1 (`tracelens/dev` → `main`; draft; not merged) |
+
+---
+
+# Milestone 3: deployment preparation (2026-12-07)
+
+## AWS access
+
+| Check | Result |
+|---|---|
+| AWS CLI (`aws`, `lightsailctl`) on the admin Mac | **Not installed** |
+| `~/.aws` config/credentials; `AWS_*` environment variables | **None** |
+| Account, existing Lightsail resources, Sydney bundle verified via API | **NOT RUN**: blocked by the missing authentication (see RUNBOOK §0) |
+| Provisioning, deployment, public-URL tests, cloud measurements | **NOT RUN**: same blocker. No AWS resource has been created, and there is no public URL |
+
+## Pricing, tax and currency inputs (public sources, checked 2026-12-07)
+
+| Input | Value | Source |
+|---|---|---|
+| Lightsail Linux General Purpose $12 bundle | 2 GB RAM, 2 vCPU, 60 GB SSD, 3 TB listed transfer, 20% per-vCPU CPU baseline | aws.amazon.com/lightsail/pricing; Lightsail baseline-CPU docs |
+| Sydney transfer | Sydney (with Mumbai, Jakarta, Malaysia, Hong Kong, São Paulo) plans "include half the data transfer allowances", so **1.5 TB** | Lightsail pricing page |
+| GST | AWS Australia charges 10% GST to Australian accounts | aws.amazon.com/tax-help/australia |
+| USD→AUD | 1.5225 (frankfurter.dev, 2026-12-04); 1.5190 (open.er-api, 2026-12-07) | |
+| Estimate | US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** (+ ≈A$0.6 if your card charges a ~3% FX fee) | within the A$50 limit |
+
+## Trusted HTTPS on a bare IPv4 address
+
+| Check | Result |
+|---|---|
+| Let's Encrypt profiles doc | IP identifiers are allowed **only** in `shortlived` (160 h ≈ 6 days); `classic`/`tlsserver` are DNS-only |
+| Let's Encrypt production ACME directory (`/directory` meta.profiles) | Lists `classic`, `shortlived`, `tlsserver` |
+| Let's Encrypt announcement 2026-01-15 | Six-day and IP-address certificates generally available; "IP address certificates must be short-lived certificates" |
+| Caddy docs | The default for IP sites is the **internal (untrusted) CA**, so the issuer must be set explicitly. The `acme` issuer supports `profile` (experimental). Release notes: IP certificates (2.8.0), ACME profiles (2.10.0) |
+| Production Caddyfile, `caddy validate` + `caddy adapt` with Caddy 2.11.9 | Valid. The IP subject's **only** issuer is `acme`, `ca=https://acme-v02.api.letsencrypt.org/directory`, `profile=shortlived`; `default_sni` set; HTTP/1.1 and HTTP/2; timeouts set |
+
+### Empirical test: Caddy 2.11.9 against Pebble 2.10.3 (Let's Encrypt's ACME test server)
+
+**What this proves and doesn't prove:** it checks the ACME *mechanics* of the pinned Caddy (IP identifier, profile, challenge, storage, renewal, SNI handling). Pebble is a test CA, so this does **not** show public trust. That can only be shown on the real deployment.
+
+| Test | Result |
+|---|---|
+| Issue a certificate for IP `172.30.0.10` with `issuer acme { profile shortlived }` | PASS: TLS-ALPN-01 solved; SAN = `IP Address:172.30.0.10`; validity = the configured 240 s; curl strict verification against Pebble's root: `ssl_verify_result=0`, HTTP 200 |
+| Restart Caddy (persistent `/data` volume) | PASS: "reloading managed certificate" from storage. It was inside its renewal window, so Caddy renewed via ARI and hot-swapped it; verification still 0 |
+| Automatic renewal **without restart** (`renew_interval 20s`, 240 s certificates) | PASS: Caddy log shows renewals at 04:45:17 and 04:47:37 ("certificate renewed successfully" → "replaced certificate in cache"). Watcher: served serial changed 6F37…→B507… (04:50:06) → 40FE… (04:52:28), each before expiry; `verify=0 http=200` on all 12 probes over 3 min |
+| Production topology: client connects to a **different** (private) address than the certificate's IP, **without SNI** (like browsers behind Lightsail NAT + Docker forwarding) | **Without `default_sni`: FAIL** (`tlsv1 alert internal error`, HTTP 000). **With `default_sni`: PASS** (HTTP 200, verify 0). `default_sni` was added to the production Caddyfile |
+| Note | My first renewal watcher produced no data (`docker` was missing from its PATH). I fixed it and re-ran it; the results above come from the re-run plus Caddy's own log |
+
+**Certbot** was not needed, because the pinned Caddy obtains and renews IP certificates natively.
+
+## Public-demo guards (added in commit 612023b)
+
+| Test (native uvicorn, Mac) | Result |
+|---|---|
+| 6 concurrent 19.4 MP uploads, `TRACELENS_MAX_PENDING_ANALYSES=2` | 4 × **429** in 27–32 ms ("server is busy…"); 2 × 200 (5.1 s, 9.5 s) |
+| `/api/ready` during those decodes (decoding now off the event loop) | 200 in 1.5–10 ms |
+| `TRACELENS_RATE_LIMIT_PER_MINUTE=3`, 4 sequential requests | 200, 200, 200, then **429** with `Retry-After: 60` |
+| Server log | 0 tracebacks |
+
+## Re-verification of the rebuilt image (commit 612023b)
+
+Image `sha256:0d9f5772068ea4de5c20dff8401f0d1fbec0dac72029acd7b83e89c25ed28a81` (2,587,978,712 bytes), built from commit `612023b`.
+
+| Check (`scripts/verify_docker.sh`) | Result |
+|---|---|
+| Cold start (warm-up off): `/api/ready` 503 `not_started` → first request | 1.51 s, then 1.27 s and 1.14 s |
+| Normal start: liveness 7.9 s, ready 0.6 s later; Docker health | `healthy` |
+| `verify_api.py` | **31/31**; warm median 1.12 s |
+| Browser journey (served by the container: `com.docker.backend` on :8502; 4 POSTs in the container log) | **35/35** |
+| Restart → liveness 8.2 s, ready 0.7 s later → `verify_api.py` | **31/31**; warm median 1.10 s |
+| Memory: idle / highest `docker stats` sample (2.00 s interval) | 446 MiB / 556 MiB |
+
+## Production-file rehearsal (unchanged `deploy/lightsail/compose.yaml` + `Caddyfile`)
+
+Only these substitutions, through a scratch override file: CA = Pebble (`TRACELENS_ACME_CA`, trusted via `SSL_CERT_FILE`); "public IP" = a Compose-network address; host ports 127.0.0.1:8088/8443.
+
+| Check | Result |
+|---|---|
+| Caddy obtained the IP certificate via the configured ACME directory | PASS |
+| Mac → Docker port forwarding → Caddy, **no SNI**, strict verification against the issuing root | PASS (HTTP 200, verify 0) |
+| `http://` → `308 https://<ip>/` | PASS |
+| `verify_api.py` through Caddy (container client, strict TLS) | **31/31**; warm median 1.08 s |
+| 4 concurrent 19.4 MP uploads | 2 × 429 (≤ 85 ms), 2 × 200 (3.2 s, 5.7 s) |
+| 21 rapid requests from one client (20/min limit) | 20 × 415, then **429** |
+| Another client during that window | 415 (not limited), so the limit is keyed on the real client IP via `X-Forwarded-For` |
+| Rehearsal torn down (its project, volumes and tag only) | Done; other containers untouched |

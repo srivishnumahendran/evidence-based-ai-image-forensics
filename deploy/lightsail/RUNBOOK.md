@@ -1,106 +1,162 @@
-# TraceLens on Amazon Lightsail: runbook and cost estimate
+# TraceLens on Amazon Lightsail: runbook
 
-**Status: prepared, not provisioned.** No AWS resources have been created. Every number below is either measured locally (see `docs/EVIDENCE.md`) or quoted from AWS pages on 2026-12-07. Each one is labelled with its source.
+**Status (2026-12-07): prepared and rehearsed locally; NOT provisioned.** Provisioning is blocked because there is no AWS CLI or sign-in on the admin Mac (see "0. Prerequisites"). No AWS resources exist yet, and no public URL exists yet.
 
 ## Architecture
 
 ```
-Internet ──443/80──▶ Lightsail instance (Ubuntu 24.04, Docker Compose)
-                      ├─ caddy:2.11.9-alpine   TLS (Let's Encrypt), 25 MB body cap, security headers
-                      └─ tracelens:<git-sha>   React build + FastAPI + 2 CPU checkpoints (port 8502, internal only)
+Browser ──HTTPS 443 / HTTP 80──▶ Lightsail static IPv4 ──▶ instance tracelens-1 (Ubuntu 24.04, Docker Compose)
+                                                         ├─ caddy:2.11.9-alpine   Let's Encrypt IP certificate (shortlived),
+                                                         │                         25 MB body cap, timeouts, security headers
+                                                         └─ tracelens:<git-sha>    React + FastAPI + 2 CPU checkpoints
+                                                                                   (port 8502: Compose network only)
 ```
 
-The frontend and backend stay together in one image, as agreed. The instance **never builds**: it runs the exact image that passed `scripts/verify_docker.sh`, shipped over SSH with `docker save | docker load`. There is no ECR and no registry, because the image is built on an x86_64 Mac and Lightsail instances are x86_64.
+The frontend and backend are in one image. The instance never builds: `ship-image.sh` sends the exact image that passed `scripts/verify_docker.sh`, and checks that the image ID is identical on both ends. There is no registry (ECR is not needed, because the Mac build and Lightsail are both x86_64).
 
-## Sizing from measurements
+| Item | Value |
+|---|---|
+| Region / AZ | ap-southeast-2 (Sydney) / ap-southeast-2a |
+| Instance | `tracelens-1`, Linux/Unix, Ubuntu 24.04 LTS, bundle chosen by `provision.sh` (US$12, 2 GB, 2 vCPU, public IPv4) |
+| Static IP | `tracelens-ip` |
+| SSH key | `tracelens-admin` (RSA-4096, generated locally at `~/.ssh/tracelens-lightsail`; only the public key is uploaded) |
+| Firewall | TCP 80 and 443 open to everyone (IPv4 and IPv6); TCP 22 only from the admin's current IP/32 plus Lightsail browser SSH (`lightsail-connect`); nothing else |
+| Public URL | `https://<static-ip>/` (filled in after provisioning) |
 
-| Requirement | Measured locally (Docker, linux/amd64) | Implication |
+## HTTPS on a bare IP address (no domain)
+
+- **Let's Encrypt** issues IP-address certificates only under the **`shortlived` profile**, which gives about 6 days of validity. This has been generally available since 2026-01-15. The production ACME directory advertises `shortlived` (checked 2026-12-07).
+- **Caddy's default** for an IP site is its *internal, untrusted* CA. That's why the Caddyfile sets `tls { issuer acme { dir {$TRACELENS_ACME_CA}; profile shortlived } }` explicitly. `caddy adapt` confirms the IP's only issuer is Let's Encrypt production with `profile: shortlived`.
+- **`default_sni` is required.** Browsers send no SNI for IP URLs, and behind Lightsail NAT plus Docker port forwarding, Caddy only sees its container address. A local reproduction showed that without `default_sni` every handshake fails (`tlsv1 alert internal error`), and with it they succeed.
+- **Renewal** is automatic and handled by Caddy (ACME Renewal Information plus Caddy's own lifetime checks). Renewed certificates are hot-swapped without a restart. No cron job or Certbot is needed. This was tested with Caddy 2.11.9 and Pebble on 240 s certificates: it renewed every ~2.3 min, the served serial changed, and strict verification passed throughout.
+- **Persistence:** certificates and the ACME account live in the `caddy_data` volume. A restart reloads them instead of re-issuing. **Never run `docker compose down -v`** on the server: it deletes certificates and risks Let's Encrypt rate limits.
+- **Watchdog:** `healthwatch.sh` (cron, every 5 min) logs the hours left on the certificate and warns below 24 h. Caddy normally renews with about 2 days left, so the warning means renewal is failing.
+- **Not used:** self-signed or staging certificates, or browser-warning bypasses. To rehearse issuance against Let's Encrypt **staging** first, set `TRACELENS_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` in `.env`. A staging certificate is **not** a successful deployment, so switch back to production and verify trust afterwards.
+
+### Certificate renewal procedure
+
+| Situation | Action |
+|---|---|
+| Normal | Nothing to do. Check with `journalctl -t tracelens-healthwatch -n 5` (`cert_hours_left`) and `docker compose logs caddy \| grep -i certif` |
+| `cert_hours_left` < 24 or a renewal error in the Caddy log | `docker compose logs caddy` → check that port 80/443 are open in the Lightsail firewall and that the static IP is still attached → `docker compose restart caddy`, which retries immediately using the stored account |
+| Certificate expired | Same as above. While it's expired, browsers will show an error: do not tell users to bypass it |
+| Static IP changed (new IP) | Update `TRACELENS_SITE_ADDRESS` in `.env`, then run `docker compose up -d`. Caddy obtains a certificate for the new IP |
+
+## Measured requirements (local Docker on an Intel Mac, not yet on Lightsail)
+
+| Metric | Value (see docs/EVIDENCE.md) |
+|---|---|
+| Container memory, idle | ~0.44 GiB |
+| Container memory, 4 concurrent ~19 MP uploads (before the in-flight cap existed) | kernel `memory.peak` 1146 MiB |
+| Image | 2.41 GiB unpacked; 589 MB compressed transfer |
+| Traffic per analysis | about 1.3 MB upload + 3.7 MB response |
+| Latency with `--cpus 2` / `--cpus 1` on the Mac | 1.6–2.0 s / 2.4–3.2 s |
+
+**Lightsail CPU, latency, memory and burst behaviour have not been measured yet.** Its CPUs differ from this Mac, and the 2 vCPU plan has a 20% per-vCPU baseline with burst credits. `verify_public.sh` and the measurement step below will record the real figures. No throughput or capacity figure is claimed before then.
+
+**Plan choice:** $12 (2 GB). The measured worst case (1.15 GiB) doesn't fit the $7 plan (1 GB) alongside the OS and Docker. The app container is limited to 1536 MiB, and `setup-instance.sh` adds 2 GiB of swap. The upgrade path is the $24 plan (4 GB), via snapshot.
+
+## Cost estimate (budget: A$50/month total)
+
+| Item | USD/month | Notes |
 |---|---|---|
-| Memory, idle after warm-up | 436–445 MiB | |
-| Memory, normal checks | highest `docker stats` sample 560 MiB (2 s interval); kernel `memory.peak` 593 MiB | |
-| Memory, worst case: 4 concurrent ~19.4 MP uploads | kernel `memory.peak` **1146 MiB** (includes page cache); highest 0.11 s sample 1036 MiB (anon 1023 MiB) | The 1 GB plan is too small. **2 GB fits** with a 1536 MiB container limit and 2 GiB swap |
-| Latency limited to 2 CPUs | 1.60–1.96 s per analysis | On the 2 vCPU plan, expect about 2 s (the Lightsail CPU may differ from this Mac) |
-| Latency limited to 1 CPU | 2.37–3.18 s | |
-| Image size (compressed transfer) | 2.41 GiB unpacked; 589 MB `docker save \| gzip -1` | One-time upload per release |
-| Traffic per analysis | 1.28 MB upload + 3.71 MB response (gzip saves only 1.3%: the payload is already-compressed PNG in base64) | About 5 MB per analysis, counted both ways against the allowance |
+| Lightsail Linux $12 bundle (2 GB, 2 vCPU, 60 GB SSD, public IPv4, **1.5 TB transfer in Sydney**: Sydney bundles include half the listed 3 TB) | 12.00 | AWS pricing page, 2026-12-07; billed hourly up to the monthly price |
+| Static IP (attached) | 0.00 | "Included in all Lightsail plans". Release it at teardown |
+| Data transfer within 1.5 TB | 0.00 | Not expected to be exceeded by a demo |
+| Let's Encrypt certificate | 0.00 | |
+| Snapshots | 0.00 | None planned ($0.05/GB-month if created) |
+| **Subtotal** | **12.00** | |
+| GST 10% (AWS Australia charges GST to Australian accounts) | 1.20 | AWS tax help page |
+| **Total incl. GST** | **13.20** | |
+| **In AUD at 1.52 AUD/USD** (frankfurter.dev 1.5225 on 2026-12-04; open.er-api 1.5190 on 2026-12-07) | **≈ A$20.10** | |
+| Card foreign-transaction fee, if your card charges one for USD (bank-dependent, commonly up to ~3%) | ≈ A$0.60 | Avoidable if AWS bills you in AUD; check Billing → Payment preferences |
+| **Expected total** | **≈ A$20–21/month** | **A$29–30 below the A$50 limit.** A partial month costs proportionally less |
 
-**CPU budget (derived, not measured on Lightsail):**
-- One analysis keeps at most 2 vCPUs busy for about 1.8 s, which is ≤ 3.6 vCPU-seconds.
-- The $12 plan's baseline is 20% per vCPU × 2 vCPUs = 0.4 vCPU-s per second = 1,440 vCPU-s per hour.
-- That sustains roughly **≥ 400 analyses per hour** without spending burst credits, which is far above portfolio-demo traffic.
-- If the credits ever run out, the instance is throttled to baseline, and an analysis would take roughly 9 s (estimated).
+Not counted: any free-tier credit; domain (none); paid monitoring (none). A one-week demo costs about A$5. Exchange-rate movement of ±10% changes the total by about ±A$2.
 
-## Plan choice: Lightsail Linux, General Purpose, dual-stack
+## 0. Prerequisites: the admin must do this once (the blocker)
 
-| Plan (AWS pricing page, 2026-12-07) | RAM / vCPU / SSD / transfer | CPU baseline | Verdict |
-|---|---|---|---|
-| $7/mo | 1 GB / 2 / 40 GB / 2 TB | 10% | ✗ Worst case is 1.15 GiB plus OS and Docker |
-| **$12/mo** | **2 GB / 2 / 60 GB / 3 TB** | **20%** | ✓ **Start here** |
-| $24/mo | 4 GB / 2 / 80 GB / 4 TB | 20% | Upgrade path (via snapshot) if swap or OOM shows up; the CPU is the same |
-
-IPv6-only plans are $2 cheaper, but IPv4-only visitors could not reach them, so they're not used.
-
-## Cost estimate
-
-| Item | Monthly | Source |
-|---|---|---|
-| Instance, $12 plan (includes public IPv4, 60 GB SSD, 3 TB transfer) | **$12.00** (about $0.40/day; billed hourly up to the monthly price) | AWS Lightsail pricing page |
-| Static IP | $0 while attached to an instance (*release it after deleting the instance*) | Included in all plans per the pricing page |
-| Data transfer | $0 below 3 TB, which is about 600k analyses at about 5 MB each | Measured response size + plan allowance |
-| Snapshots (optional) | $0.05 per GB-month, so at most about $3 for a 60 GB snapshot | Pricing page |
-| TLS certificate | $0 (Let's Encrypt via Caddy) | |
-| Domain | $0 if you already own one; otherwise the registrar's price | |
-| **Expected total** | **about $12/month**, or about $3 for a one-week trial | |
-
-The pricing page says new accounts can "get started with Amazon Lightsail for free", but the specific free-tier terms aren't confirmed here, so they are **not** counted.
-
-## Runbook (do not run until approved)
-
-Prerequisites: an AWS account with Lightsail access, and a domain or subdomain you control (needed for HTTPS).
-
-1. **Create the instance** in the Lightsail console:
-   - Region: Sydney (ap-southeast-2), the same region as the original SageMaker work.
-   - Platform: Linux/Unix. Blueprint: OS only, Ubuntu 24.04 LTS. Plan: $12 dual-stack.
-   - Under "Add launch script", paste `deploy/lightsail/setup-instance.sh`. Name: `tracelens-1`.
-2. **Attach a static IP**: Networking → Create static IP → attach it to `tracelens-1`.
-3. **Set the firewall** (instance → Networking → IPv4):
-   - Keep HTTP 80, which is needed for Let's Encrypt and the redirect.
-   - Add HTTPS 443.
-   - Restrict SSH 22 to your own IP.
-   - Do the same for IPv6.
-4. **Point DNS** at the static IP: add an `A` record such as `tracelens.<your-domain>`.
-5. **Download the SSH key** (Account → SSH keys, for this region), then run `chmod 600 ~/.ssh/lightsail-syd.pem`.
-6. **Wait for setup to finish:** `ssh -i ~/.ssh/lightsail-syd.pem ubuntu@<IP> 'cloud-init status --wait && docker compose version'`
-7. **Ship and start**, from the project root on the Mac:
+1. **Install AWS CLI v2** (≥ 2.32 for `aws login`; the official installer supports Intel Macs on macOS 11+):
    ```bash
-   bash deploy/lightsail/ship-image.sh ubuntu@<IP> ~/.ssh/lightsail-syd.pem
-   ssh -i ~/.ssh/lightsail-syd.pem ubuntu@<IP>
-   nano /opt/tracelens/.env            # TRACELENS_SITE_ADDRESS=tracelens.<your-domain>
-   cd /opt/tracelens && docker compose up -d && docker compose ps
+   curl -fsSL "https://awscli.amazonaws.com/AWSCLIV2.pkg" -o /tmp/AWSCLIV2.pkg
+   sudo installer -pkg /tmp/AWSCLIV2.pkg -target /
+   aws --version
    ```
-8. **Verify** from the Mac:
+2. **Sign in** with your console identity. This gives temporary credentials, with no long-term keys stored on the Mac:
    ```bash
-   python3 tests/e2e/verify_api.py https://tracelens.<your-domain>
-   node tests/e2e/dashboard_journey.mjs https://tracelens.<your-domain>/ outputs/vlm/step78_live_crops/image_17_original.png outputs/api/lightsail_browser
+   aws login --region ap-southeast-2
+   aws sts get-caller-identity
    ```
-9. **Watch** the Lightsail metrics for "CPU burst capacity". On the instance, run `docker compose logs -f` and `free -m`.
+   Use an **IAM user/role with Lightsail permissions** (e.g. `lightsail:*` on your account) plus the `SignInLocalDevelopmentAccess` managed policy. The root user also works, but isn't recommended for routine use.
+3. Optional but recommended: in the Billing console, create an **AWS Budget** at about US$30/month with email alerts (A$50 ≈ US$30 after GST). AWS Budgets has no separate charge for a basic cost budget on most accounts; check the console before creating it.
 
-**Release a new version:**
-1. Commit, then run `docker compose build` and `bash scripts/verify_docker.sh` locally.
-2. Run `ship-image.sh` again.
-3. On the instance, run `docker compose up -d`.
+## 1. Provision (idempotent; reuses existing `tracelens-*` resources)
 
-**Roll back:** older tags stay loaded on the instance. Set `TRACELENS_TAG=<old sha>` in `.env`, then run `docker compose up -d`.
+```bash
+bash deploy/lightsail/provision.sh            # inventory + plan, no changes
+bash deploy/lightsail/provision.sh --apply    # creates or reuses instance, static IP, key, firewall (PAID)
+```
 
-## Teardown (stop all charges)
+## 2. Deploy
 
-1. Lightsail console → delete the instance `tracelens-1`.
-2. Networking → **release the static IP**, because unattached static IPs are not free.
-3. Delete any snapshots.
-4. Remove the DNS `A` record.
+```bash
+IP=<static ip printed by provision.sh>
+ssh -i ~/.ssh/tracelens-lightsail ubuntu@$IP 'cloud-init status --wait && docker compose version && swapon --show'
+bash deploy/lightsail/ship-image.sh $IP       # verifies the same image ID remotely, writes .env, installs the watchdog cron, starts Compose
+ssh -i ~/.ssh/tracelens-lightsail ubuntu@$IP 'cd /opt/tracelens && docker compose ps && docker compose logs caddy | grep -i certif'
+```
 
-## Known limits of this setup
+## 3. Verify (from the Mac, TLS validation always on)
 
-- Single instance, single worker: no redundancy, and requests are processed one at a time (by the model lock).
-- Uploaded images are processed in memory and not stored. Caddy access logs record IPs and paths; they are rotated at 10 MB × 3 files.
-- The research-prototype disclaimers in the UI still apply. This is not a forensic certification service.
+```bash
+bash tests/e2e/verify_public.sh $IP
+```
+
+This checks:
+- certificate trust in macOS curl, Python (certifi) and Chrome;
+- the HTTP→HTTPS redirect, and that port 8502 is closed;
+- all API checks and baseline predictions;
+- the browser journey;
+- the in-flight cap and rate limit;
+- `docker compose restart` recovery, and that the same certificate is served afterwards;
+- server memory and CPU snapshots.
+
+Then record the Lightsail CPU and burst metrics for the test window:
+
+```bash
+for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
+  aws lightsail get-instance-metric-data --region ap-southeast-2 --instance-name tracelens-1 --metric-name $m \
+    --period 300 --start-time $(date -u -v-2H +%FT%TZ) --end-time $(date -u +%FT%TZ) --unit $( [ $m = BurstCapacityTime ] && echo Seconds || echo Percent ) \
+    --statistics Maximum Average --query 'metricData[].[timestamp,average,maximum]' --output text; done
+```
+
+## Operations
+
+| Task | Command (on the instance, in `/opt/tracelens`) |
+|---|---|
+| Status | `docker compose ps` · `journalctl -t tracelens-healthwatch -n 12 --no-pager -o cat` |
+| Logs | `docker compose logs -f --tail 100` (json-file rotation 10 MB × 3 per container) |
+| Restart | `docker compose restart` (containers also restart on crash/reboot: `restart: unless-stopped`, Docker enabled at boot; the watchdog restarts an *unhealthy* app) |
+| Release a new version | On the Mac: commit → `docker compose build` → `bash scripts/verify_docker.sh` → `bash deploy/lightsail/ship-image.sh $IP` |
+| Roll back | Set `TRACELENS_TAG=<previous sha>` in `.env`, then run `docker compose up -d` (older images stay loaded) |
+| Disk clean-up | `docker image prune -a --filter until=168h` (keeps the running image) |
+| Your home IP changed (SSH refused) | Re-run `bash deploy/lightsail/provision.sh --apply` (it updates the SSH rule to your current IP), or use the Lightsail console's browser SSH |
+
+**Monitoring:** the Lightsail console's instance metrics (CPU, burst capacity, network, status checks) are included in the plan. Optional email alarms need a verified email contact method (`aws lightsail create-contact-method`) and `aws lightsail put-alarm`; they're not created by default because they need your email address.
+
+## Teardown (stops all charges)
+
+```bash
+aws lightsail delete-instance     --region ap-southeast-2 --instance-name tracelens-1
+aws lightsail release-static-ip   --region ap-southeast-2 --static-ip-name tracelens-ip   # unattached static IPs are not free
+aws lightsail delete-key-pair     --region ap-southeast-2 --key-pair-name tracelens-admin
+aws lightsail get-instances --region ap-southeast-2 --query 'instances[].name'; aws lightsail get-static-ips --region ap-southeast-2 --query 'staticIps[].name'   # expect []
+aws lightsail get-instance-snapshots --region ap-southeast-2 --query 'instanceSnapshots[].name'                                                              # delete any listed
+```
+
+## Known limits
+
+- Single instance and a single worker: there is no redundancy, and analyses run one at a time. At most 2 can be in flight (running + queued); anything more gets 429. Each client is limited to 20 analyses per minute.
+- Uploaded images are processed in memory and not stored. Caddy and app access logs contain client IPs and paths, and they rotate.
+- An IP-address certificate is tied to the static IP. Adding a domain later means setting `TRACELENS_SITE_ADDRESS` to the domain (the `shortlived` profile also works for domains).
+- This is a research prototype. The UI's disclaimers apply.

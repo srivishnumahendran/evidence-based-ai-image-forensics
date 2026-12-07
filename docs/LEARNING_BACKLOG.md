@@ -55,7 +55,14 @@ Concepts that came up while building TraceLens, recorded to study later rather t
 ## Deployment (next milestones)
 - [ ] **Burstable CPU (Lightsail baseline %, burst capacity)**: turning a per-request CPU cost into a sustainable request rate.
 - [ ] **Swap as an OOM safety net** on small instances, and `vm.swappiness`.
-- [ ] **Let's Encrypt HTTP-01 challenges** (why port 80 stays open) and keeping Caddy's `/data` volume to avoid rate limits.
+- [ ] **Let's Encrypt HTTP-01 / TLS-ALPN-01 challenges** (why ports 80/443 stay open) and keeping Caddy's `/data` volume to avoid rate limits.
+- [ ] **IP-address certificates**: ACME profiles (`shortlived`, about 6 days), why IP certificates must be short-lived, and ACME Renewal Information (ARI).
+- [ ] **SNI and IP literals**: why browsers send no SNI for `https://1.2.3.4`, and why `default_sni` fixes handshakes behind NAT and port forwarding.
+- [ ] **Testing ACME clients with Pebble** (Let's Encrypt's test CA) without touching production rate limits.
+- [ ] **Load shedding**: in-flight caps vs rate limits, HTTP 429 + `Retry-After`, `X-Forwarded-For` trust boundaries.
+- [ ] **Blocking the async event loop** with CPU-bound work (image decoding) and moving it to a thread pool.
+- [ ] **Cloud CLI sign-in with temporary credentials** (`aws login`) vs long-lived access keys.
+- [ ] **Estimating cloud cost**: list price → regional allowances → GST → currency conversion → card fees.
 - [ ] **EC2 instance sizing** from measured memory and CPU; instance families (t3 vs c7i) and burst credits.
 - [ ] **Reverse proxy with automatic TLS** (Caddy), and request body limits at the proxy.
 - [ ] **Container registries** (ECR) and image tagging.
