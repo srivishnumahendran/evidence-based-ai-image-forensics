@@ -1,5 +1,5 @@
 # TraceLens on one Lightsail instance: Caddy (HTTPS, upload limit) -> TraceLens (React + FastAPI).
-# The instance never builds: it runs the exact image verified locally (see README.md).
+# The instance never builds: it runs the exact image verified locally (see RUNBOOK.md).
 # Settings come from deploy/lightsail/.env (copy .env.example).
 name: tracelens
 
