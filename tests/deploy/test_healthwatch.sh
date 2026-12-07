@@ -11,6 +11,9 @@ echo "TRACELENS_SITE_ADDRESS=203.0.113.10" > "$WORK/app/.env"
 
 cat > "$WORK/bin/docker" <<'EOF'
 #!/usr/bin/env bash
+# FAKE_RECOVERS: every service is healthy from the 3rd `compose ps` on (i.e. on the re-check)
+n=$(cat "$CALLS.n" 2>/dev/null || echo 0); [ "$1 $2" = "compose ps" ] && { n=$((n+1)); echo $n > "$CALLS.n"; }
+[ -n "${FAKE_RECOVERS:-}" ] && [ "$n" -gt 2 ] && unset FAKE_TRACELENS_STATE FAKE_CADDY_STATE
 case "$1 $2" in
   "compose ps") svc=${4}; var="FAKE_${svc^^}_STATE"; [ "${!var:-running/healthy}" = missing ] || echo "cid-$svc" ;;
   "compose restart"|"compose up") echo "$2 ${*: -1}" >> "$CALLS" ;;
@@ -34,9 +37,9 @@ printf '#!/usr/bin/env bash\necho "Mem: 1 2 3 4 5 900"\n' > "$WORK/bin/free"
 chmod +x "$WORK/bin/"*
 
 export PATH="$WORK/bin:$PATH" TRACELENS_DIR="$WORK/app" CALLS="$WORK/calls" LOG="$WORK/log"
-export TRACELENS_HEALTHWATCH_STATE="$WORK/app/.restarts"
+export TRACELENS_HEALTHWATCH_STATE="$WORK/app/.restarts" CONFIRM_S=0
 pass=0; fail=0
-run() { : > "$CALLS"; : > "$LOG"; env "$@" bash "$WATCH" >/dev/null 2>&1; echo $?; }
+run() { : > "$CALLS"; : > "$LOG"; rm -f "$CALLS.n"; env "$@" bash "$WATCH" >/dev/null 2>&1; echo $?; }
 expect() { if eval "$2"; then pass=$((pass+1)); echo "PASS  $1"; else fail=$((fail+1)); echo "FAIL  $1"; echo "      log: $(tr '\n' '|' < "$LOG")"; echo "      calls: $(tr '\n' '|' < "$CALLS")"; fi; }
 reset_state() { rm -f "$TRACELENS_HEALTHWATCH_STATE"; }
 
@@ -51,6 +54,13 @@ rc=$(run FAKE_TRACELENS_STATE=running/unhealthy FAKE_HTTP_CODE=503)
 expect "restarts are bounded: 4th failure escalates without restarting" '[ ! -s "$CALLS" ] && grep -q "ESCALATE tracelens" "$LOG" && [ "$(wc -l < "$TRACELENS_HEALTHWATCH_STATE")" -eq 3 ]'
 
 reset_state; echo "$(( $(date +%s) - 7 * 3600 )) tracelens" > "$TRACELENS_HEALTHWATCH_STATE"
+
+reset_state; rc=$(run FAKE_CADDY_STATE=missing FAKE_RECOVERS=1)
+expect "transient outage (manual restart) recovers on re-check: no restart, budget unchanged" '[ ! -s "$CALLS" ] && grep -q "^TRANSIENT caddy" "$LOG" && [ ! -s "$TRACELENS_HEALTHWATCH_STATE" ]'
+
+reset_state; touch "$WORK/app/.maintenance"; rc=$(run FAKE_TRACELENS_STATE=exited/unhealthy FAKE_HTTP_CODE=502); rm -f "$WORK/app/.maintenance"
+expect "maintenance flag: logged, no restart, budget unchanged" '[ ! -s "$CALLS" ] && grep -q "^MAINTENANCE flag present" "$LOG" && [ ! -s "$TRACELENS_HEALTHWATCH_STATE" ]'
+
 echo "$(( $(date +%s) - 7 * 3600 )) tracelens" >> "$TRACELENS_HEALTHWATCH_STATE"; echo "$(( $(date +%s) - 7 * 3600 )) tracelens" >> "$TRACELENS_HEALTHWATCH_STATE"
 rc=$(run FAKE_TRACELENS_STATE=exited/unhealthy FAKE_HTTP_CODE=502)
 expect "restarts older than the window are forgotten" '[ "$(cat "$CALLS")" = "restart tracelens" ]'

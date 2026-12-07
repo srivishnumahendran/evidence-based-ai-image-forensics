@@ -4,7 +4,7 @@
 
 > **Research prototype.** Predictions and highlighted regions are model outputs, not proof of an image's origin. Do not use TraceLens as a forensic certification service.
 
-**Live demo:** not yet deployed. *(This line will link the public URL once it passes the public verification in `tests/e2e/verify_public.sh`.)*
+**Live demo:** <https://16.178.65.23/> · verified on 2026-12-07 with normal certificate validation (`tests/e2e/verify_public.sh`). It runs on a single small CPU server, so an analysis takes about 2 seconds and only two can be in progress at once. The certificate is a short-lived Let's Encrypt certificate for the IP address that Caddy is set to renew automatically; if the demo is down, see [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md).
 
 ![TraceLens result view: model prediction, artifact signal, candidate regions and side-by-side evidence](docs/screenshots/after/desktop-result.png)
 

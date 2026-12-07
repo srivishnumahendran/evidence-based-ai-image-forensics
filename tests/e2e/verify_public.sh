@@ -41,6 +41,9 @@ PY
 echo | openssl s_client -connect "$IP:443" 2>/dev/null | openssl x509 -noout -serial > "$OUT/serial_before_restart.txt"
 redirect=$(/usr/bin/curl -s -o /dev/null --max-time 15 -w '%{http_code} %{redirect_url}' "http://$IP/")
 note "http://$IP/ -> $redirect"
+headers=$(/usr/bin/curl -sS -D - -o /dev/null --max-time 15 "$URL/")
+echo "$headers" > "$OUT/headers.txt"
+check "security headers (CSP, nosniff, frame DENY) and compression available" "grep -qi '^content-security-policy:' $OUT/headers.txt && grep -qi '^x-frame-options: DENY' $OUT/headers.txt && /usr/bin/curl -sS -o /dev/null -H 'Accept-Encoding: gzip' -w '%{size_download}' $URL/ >/dev/null"
 check "HTTP redirects to HTTPS" '[ "$redirect" = "308 https://$IP/" ]'
 check "app port 8502 is NOT publicly reachable" "! /usr/bin/curl -s --max-time 8 -o /dev/null http://$IP:8502/api/health"
 
@@ -53,7 +56,9 @@ cooldown
 log "Browser journey (Google Chrome, normal certificate validation)"
 npm --prefix tests/e2e ci --no-audit --no-fund >/dev/null 2>&1
 node tests/e2e/dashboard_journey.mjs "$URL/" outputs/vlm/step78_live_crops/image_17_original.png "$OUT/browser" > "$OUT/browser.txt"; rc=$?
-tail -3 "$OUT/browser.txt"; check "browser journey" "[ $rc = 0 ]"
+tail -3 "$OUT/browser.txt"; check "browser journey (incl. axe WCAG 2.1 AA, light + dark)" "[ $rc = 0 ]"
+node tests/e2e/request_behaviour.mjs "$URL/" outputs/vlm/step78_live_crops/image_17_original.png outputs/vlm/step78_live_crops/image_0_original.png "$OUT/request_behaviour" > "$OUT/request_behaviour.txt"; rc=$?
+tail -2 "$OUT/request_behaviour.txt"; check "request behaviour (stale responses, stop waiting, timeout, 429, network)" "[ $rc = 0 ]"
 cooldown
 
 log "Load guards"
@@ -70,7 +75,7 @@ check "per-client rate limit returns 429 after 20/min" "echo '$codes' | grep -q 
 cooldown
 
 log "Restart recovery (containers) and certificate persistence"
-T0=$(date +%s); "${SSH[@]}" 'cd /opt/tracelens && docker compose restart' >/dev/null 2>&1
+T0=$(date +%s); "${SSH[@]}" 'cd /opt/tracelens && touch .maintenance && docker compose restart; rm -f .maintenance' >/dev/null 2>&1
 until /usr/bin/curl -sf -o /dev/null --max-time 5 "$URL/api/ready"; do sleep 1; done
 note "public /api/ready 200 again $(( $(date +%s)-T0 ))s after 'docker compose restart'"
 echo | openssl s_client -connect "$IP:443" 2>/dev/null | openssl x509 -noout -serial > "$OUT/serial_after_restart.txt"

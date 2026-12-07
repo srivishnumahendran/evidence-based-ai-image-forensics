@@ -1,6 +1,6 @@
 # TraceLens — Verification Evidence
 
-The raw results behind [BUILD_STATUS.md](BUILD_STATUS.md). Every row below was produced by a command that was actually run. A check that was not run is marked **NOT RUN**. Nothing here is estimated or copied from elsewhere, except the baseline, which is the recorded SageMaker output named below.
+The raw results behind [BUILD_STATUS.md](BUILD_STATUS.md). Every row below was produced by a command that was actually run. A check that was not run is marked **NOT RUN**. Nothing here is estimated or copied from elsewhere, except the baseline, which is the recorded SageMaker output named below. Sections are in chronological order: **the deployed release is described in "Milestone 4" at the end**; the AWS "NOT RUN" rows under Milestone 3 were superseded by it.
 
 ## Environment
 
@@ -11,7 +11,7 @@ The raw results behind [BUILD_STATUS.md](BUILD_STATUS.md). Every row below was p
 | Frontend toolchain | Node 24.20.0 · npm 11.19.0 · Vite 7 · React 19 |
 | Browser | Google Chrome (installed), driven headless by playwright-core 1.49.1 |
 | Docker runtime | Docker Desktop: Engine 29.10.1 (linux/amd64), Compose v5.8.1; Docker VM with 12 CPUs and 7.75 GiB. The CLI is at `/Applications/Docker.app/Contents/Resources/bin` (not on the default PATH) |
-| Docker image (built and verified) | `node:24.20.0-bookworm-slim` → `python:3.12.16-slim-bookworm` · torch 2.8.0+cpu · torchvision 0.23.0+cpu (70 pinned packages) |
+| Docker image (built and verified) | `node:24.20.0-bookworm-slim` → `python:3.12.16-slim-bookworm` · torch 2.8.0+cpu · torchvision 0.23.0+cpu (70 pinned packages up to M3; **44** from v1.1, after lazy imports removed datasets, pyarrow, scikit-learn and qwen-vl-utils from the CPU path) |
 
 ### Checkpoints used for inference
 
@@ -306,3 +306,82 @@ Only these substitutions, through a scratch override file: CA = Pebble (`TRACELE
 | 21 rapid requests from one client (20/min limit) | 20 × 415, then **429** |
 | Another client during that window | 415 (not limited), so the limit is keyed on the real client IP via `X-Forwarded-For` |
 | Rehearsal torn down (its project, volumes and tag only) | Done; other containers untouched |
+
+---
+
+# Milestone 4: v1.1 release and public deployment (2026-12-07)
+
+## Local verification of the release image (`scripts/verify_docker.sh`, evidence `outputs/api/docker_verify_20261207_171518`)
+
+| Check | Result |
+|---|---|
+| Source revision / image | `28a5744b7923769333af5de91dc892be68b4382d` → `sha256:4eb2b214572d1c27563069b182f121b8cabf900b6b217852c9744d95f3485fde`, 1.70 GiB (M3 image: 2.41 GiB); OCI revision label matches |
+| Cold start (warm-up off) | `/api/ready` 503 `not_started`; first request 2.31 s, then 1.32 s, 1.10 s |
+| Normal start | liveness 5.0 s, ready 1.2 s later (warm-up 1.51 s); Docker health `healthy`; idle 341 MiB |
+| `verify_api.py` (before / after restart) | **31/31** / **31/31**; warm median 1.34 s / 1.09 s; max prediction drift vs baseline 2.4e-7 |
+| Memory during API checks | highest 2 s sample 451 MiB (a sample, not a guaranteed peak) |
+| Import hygiene inside the container | torch 2.8.0+cpu, CUDA build None; datasets, pyarrow, scikit-learn, qwen-vl-utils neither imported nor installed |
+| Browser journey (`dashboard_journey.mjs`, incl. axe-core 4.14.1 WCAG 2.1 AA in light and dark) | **51/51** |
+| Request behaviour (`request_behaviour.mjs`: stale response replaced, stop waiting, 120 s timeout on a fake clock, 429, network failure) | **11/11** |
+| Release archive | `tracelens-28a5744b7923.tar.gz`, 421,017,886 bytes, SHA-256 `55e524801a140e70086cd08420301b7b53a53b7599590f7e490eda807747ad0c` |
+
+Other checks on the same commit: `pytest` **36 passed** (20 in `tests/test_server.py`, including an inference regression against the baseline); `ruff` and `eslint` clean; watchdog scenarios **14/14** (`tests/deploy/test_healthwatch.sh` in a Linux container, after the race fix below).
+
+### Before/after UI evidence
+
+- The stale-response bug in the old UI was reproduced: image_0 selected while image_17's "AI-generated" result was shown (`docs/screenshots/before/stale-response-bug.png`). The new UI discards responses whose request id is no longer current (`docs/screenshots/after/stale-response-fixed.png`; covered by `request_behaviour.mjs`).
+- axe-core found 20 light-theme contrast failures (4.12–4.42:1) in the first v1.1 build. The tokens were darkened and the image rebuilt: **0 violations** in light and dark, at 1440 px and 390 px.
+- Lighthouse (lab, empty page, local container without compression): desktop 100/100/100/100 (FCP 0.5 s, LCP 0.5 s, CLS 0); mobile performance 95 and 100 for the rest (FCP 2.3 s, LCP 2.5 s, TBT 20 ms); 274 KiB transferred. These are lab figures, not field data.
+
+## AWS (account masked ****8125; `aws login` temporary credentials as the root user; no access keys created)
+
+| Step | Result |
+|---|---|
+| Inventory before creation | No Lightsail instances, static IPs, key pairs, disks or snapshots in any enabled region |
+| Bundle check via API | `small_3_2`: US$12, 2 vCPU, 2 GB, 60 GB, `transferPerMonthInGb` 1536 in ap-southeast-2 |
+| Created | `tracelens-1` (`i-0dc63fb2cc7543084`, Ubuntu 24.04, ap-southeast-2a, 2026-12-07 17:15 AEDT); static IP `tracelens-ip` 16.178.65.23; key pair `tracelens-admin`; firewall 80/443 public, 22 admin IP/32 + `lightsail-connect` |
+| Launch script | First run failed (`set: Illegal option -o pipefail`: Lightsail runs launch scripts with `/bin/sh`). Fixed in `setup-instance.sh` (re-exec under bash) and run once over SSH: Docker 29, Compose v5.8.1, 2 GiB swap |
+| Ship | `ship-image.sh`: archive checksum verified on both ends; remote image ID equals the verified ID; ~2 min 22 s |
+| Certificate | Let's Encrypt production, issuer YE1, SAN `IP Address:16.178.65.23`, valid 2026-12-07 05:21:52 → 2026-12-13 21:21:51 UTC (160 h), serial `06601630686A70D9FBF5128A3911EC92A5EF` |
+
+## Public verification (`bash tests/e2e/verify_public.sh 16.178.65.23` → ALL PASSED; evidence `outputs/api/public_verify_20261207_172046`)
+
+No check disabled certificate verification.
+
+| Check | Result |
+|---|---|
+| macOS curl with the system trust store | PASS |
+| Python with certifi roots and strict IP-SAN matching | PASS |
+| `http://16.178.65.23/` | 308 → `https://16.178.65.23/` |
+| Response headers | CSP (with the theme-script hash), `nosniff`, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, compression; HTTP/2 |
+| Port 8502 from the internet | Not reachable |
+| `verify_api.py https://16.178.65.23` (before / after restart) | **31/31** / **31/31**; first analysis 2.28 s / 2.17 s; warm 1.88–2.94 s (median 2.34 s) / 1.77–2.24 s (median 1.98 s); max prediction drift 4.2e-7 |
+| Browser journey in Google Chrome against the public URL | **51/51**, including axe light and dark |
+| Request behaviour against the public URL | **11/11** |
+| 4 concurrent ~19 MP uploads (in-flight cap 2) | 2 × 429 (2.6 s), 2 × 200 (6.85 s, 9.09 s) |
+| 21 rapid requests from one client (20/min) | 20 × 415, then 429 |
+| `docker compose restart` | public `/api/ready` 200 again after 9 s; **same certificate serial** (loaded from `caddy_data`, not re-issued); `verify_api` 31/31 afterwards |
+| Running image on the server | `sha256:4eb2b214…5fde` |
+
+### Server measurements (`docker stats`, cgroup `memory.peak`, `free`, during the run)
+
+| Moment | App memory | cgroup peak | Host available | Swap used | Load (1 min) |
+|---|---|---|---|---|---|
+| After API checks | 427.5 MiB | 562 MiB | 1,023 MiB | 0 | 0.37 |
+| After the 4 concurrent large uploads | 642.6 MiB | 969 MiB | 820 MiB | 0 | 0.18 |
+| End of run (after restart) | 381.4 MiB | 508 MiB | 1,007 MiB | 0 | 0.54 |
+
+### Lightsail instance metrics (`get-instance-metric-data`, 5-minute buckets, AEDT)
+
+| Bucket | CPUUtilization avg / max | BurstCapacityPercentage | BurstCapacityTime |
+|---|---|---|---|
+| 17:15 | 13.9 % / 41.8 % | — | — |
+| 17:20 | 12.8 % / 37.9 % | 0 % | 0 s |
+| 17:25 | 5.3 % / 18.7 % | 0.19 % | 33 s |
+
+The new instance had no burst credit during the tests, so these latencies reflect roughly baseline CPU. They are single-request measurements; sustained throughput was **not** measured and is not extrapolated from the Mac.
+
+### Watchdog race found during the run, and the fix
+
+During the deliberate `docker compose restart`, the 5-minute cron watchdog ran while the containers were being recreated, saw them missing, and logged `RECOVER restarting caddy (proxy container missing)` (2 restarts recorded in the 6 h budget). It did not cause an outage beyond the manual restart itself, and the next run logged `OK … cert_hours_left=158`. Fix (not an image input; installed on the instance): a container must still be down after a 60 s re-check before it is restarted, and a `.maintenance` flag pauses restarts; `ship-image.sh` and `verify_public.sh` set the flag around their own Compose operations. Two scenario tests were added (14/14 pass).
+

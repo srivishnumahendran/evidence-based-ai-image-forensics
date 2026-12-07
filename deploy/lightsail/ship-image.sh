@@ -53,11 +53,14 @@ set -euo pipefail
 cd /opt/tracelens
 [ -f .env ] || cp env.example .env
 PREVIOUS=$(grep -E '^TRACELENS_TAG=' .env | cut -d= -f2- || true)
+[ "$PREVIOUS" = REPLACE_WITH_COMMIT_SHA ] && PREVIOUS=
+touch .maintenance   # the watchdog must not "recover" containers that compose is replacing
 sed -i "s/^TRACELENS_TAG=.*/TRACELENS_TAG=$TAG/" .env
 sed -i "s/^TRACELENS_SITE_ADDRESS=REPLACE_WITH_STATIC_IP$/TRACELENS_SITE_ADDRESS=$IP/" .env
 chmod 600 .env; chmod 755 healthwatch.sh
 echo "*/5 * * * * ubuntu /opt/tracelens/healthwatch.sh" | sudo tee /etc/cron.d/tracelens-healthwatch >/dev/null
 echo "previous release: ${PREVIOUS:-none} -> new release: $TAG" | tee -a releases.log
 docker compose up -d
+rm -f .maintenance
 docker compose ps
 REMOTE

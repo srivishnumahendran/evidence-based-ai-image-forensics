@@ -21,6 +21,7 @@ MAX_RESTARTS=${MAX_RESTARTS:-3}
 RESTART_WINDOW_H=${RESTART_WINDOW_H:-6}
 CERT_WARN_H=${CERT_WARN_H:-24}
 ACME_DIRECTORY=${ACME_DIRECTORY:-https://acme-v02.api.letsencrypt.org/directory}
+CONFIRM_S=${CONFIRM_S:-60}   # a container must still be down after this long before it is restarted
 
 say() { logger -t tracelens-healthwatch -- "$*"; }
 cd "$DIR" 2>/dev/null || { say "CONFIG cannot cd to $DIR"; exit 2; }
@@ -34,7 +35,18 @@ recent=$(awk -v cutoff=$(( now - RESTART_WINDOW_H * 3600 )) '$1 >= cutoff' "$STA
 printf '%s\n' "$recent" | sed '/^$/d' > "$STATE"
 used=$(grep -c . "$STATE" || true)
 
+service_state() {  # service_state <service>: status/health, or "missing"
+  local cid; cid=$(docker compose ps -q "$1" 2>/dev/null)
+  { [ -n "$cid" ] && docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid" 2>/dev/null; } || echo missing
+}
 bounded_restart() {  # bounded_restart <service> <reason>
+  # A manual `docker compose restart/up` briefly removes or stops containers. Skip while an operator
+  # holds the maintenance flag, and re-check after CONFIRM_S so a transient state never spends budget.
+  if [ -e "$DIR/.maintenance" ]; then say "MAINTENANCE flag present: not restarting $1 ($2)"; return 1; fi
+  sleep "$CONFIRM_S"
+  case "$(service_state "$1")" in
+    running/healthy|running/none|running/starting) say "TRANSIENT $1 $2 recovered within ${CONFIRM_S}s; no restart"; return 0 ;;
+  esac
   if [ "$used" -ge "$MAX_RESTARTS" ]; then
     say "ESCALATE $1 $2, but $used restarts in the last ${RESTART_WINDOW_H}h: NOT restarting. Investigate: docker compose logs --tail 200 $1"
     return 1
@@ -47,8 +59,7 @@ bounded_restart() {  # bounded_restart <service> <reason>
 status=OK
 
 # ---- APP layer (independent of TLS) ----
-app_cid=$(docker compose ps -q tracelens 2>/dev/null)
-app_health=$( [ -n "$app_cid" ] && docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$app_cid" 2>/dev/null || echo missing)
+app_health=$(service_state tracelens)
 case "$app_health" in
   running/healthy) ;;
   running/starting) status=DEGRADED; say "APP starting (models warming up); no action" ;;
@@ -56,8 +67,7 @@ case "$app_health" in
 esac
 
 # ---- EDGE layer: proxy, TLS, certificate ----
-caddy_cid=$(docker compose ps -q caddy 2>/dev/null)
-caddy_state=$( [ -n "$caddy_cid" ] && docker inspect -f '{{.State.Status}}' "$caddy_cid" 2>/dev/null || echo missing)
+caddy_state=$(service_state caddy); caddy_state=${caddy_state%%/*}
 edge=unknown
 if [ "$caddy_state" != running ]; then
   status=DEGRADED; edge="proxy-$caddy_state"
