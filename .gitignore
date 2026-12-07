@@ -65,3 +65,10 @@ node_modules/
 # Exclude Streamlit
 demo_app.py
 app/
+
+# TraceLens (added 2026-12-07)
+# Generated frontend build: rebuilt by `npm run build` and inside the Docker image
+frontend/dist/
+# Local Docker / e2e evidence and browser test dependencies
+/outputs/api/
+tests/e2e/node_modules/
