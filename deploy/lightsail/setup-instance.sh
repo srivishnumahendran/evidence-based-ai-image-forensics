@@ -3,6 +3,12 @@
 # Use as the Lightsail "launch script", or run once over SSH:  sudo bash setup-instance.sh
 # Installs Docker Engine + Compose plugin from Docker's official apt repository,
 # adds a 2 GiB swap file as an OOM safety net, and creates /opt/tracelens.
+# Lightsail prepends its own /bin/sh script to the launch script, so this file can be run by
+# dash: re-execute under bash before using bash-only options (found on the first launch).
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec /bin/bash -c "$(sed -n '/^# ---- bash from here ----$/,$p' "$0")"
+fi
+# ---- bash from here ----
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
