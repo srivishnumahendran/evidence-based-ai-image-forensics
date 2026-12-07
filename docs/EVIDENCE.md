@@ -10,8 +10,8 @@ The raw results behind [BUILD_STATUS.md](BUILD_STATUS.md). Every row below was p
 | Native Python stack | Python 3.12.7 · torch 2.2.2 (CPU) · torchvision 0.17.2 · timm 1.0.3 · numpy 1.26.4 · fastapi 0.165.2 · uvicorn 0.55.0 |
 | Frontend toolchain | Node 24.20.0 · npm 11.19.0 · Vite 7 · React 19 |
 | Browser | Google Chrome (installed), driven headless by playwright-core 1.49.1 |
-| Docker runtime | **None installed** (`docker`, `colima`, `podman`, `lima` and `nerdctl` are all absent) |
-| Docker image (designed, not built) | `node:24.20.0-bookworm-slim` → `python:3.12.16-slim-bookworm` · torch 2.8.0+cpu · torchvision 0.23.0+cpu (70 pinned packages) |
+| Docker runtime | Docker Desktop: Engine 29.10.1 (linux/amd64), Compose v5.8.1; Docker VM with 12 CPUs and 7.75 GiB. The CLI is at `/Applications/Docker.app/Contents/Resources/bin` (not on the default PATH) |
+| Docker image (built and verified) | `node:24.20.0-bookworm-slim` → `python:3.12.16-slim-bookworm` · torch 2.8.0+cpu · torchvision 0.23.0+cpu (70 pinned packages) |
 
 ### Checkpoints used for inference
 
@@ -124,29 +124,88 @@ Screenshots were reviewed visually: the desktop result page, the region outlines
 | `npm --prefix frontend run lint` | PASS: no findings |
 | `npm --prefix frontend run build` | PASS: `index-DKXVvVDh.js` (new hash after the App.tsx fix), CSS unchanged |
 
-## Docker results
+## Docker results — 2026-12-07
+
+Full run: `bash scripts/verify_docker.sh` → evidence in `outputs/api/docker_verify_20261207_152323/` (git-ignored). Container `tracelens-tracelens-1`, image `tracelens:local`.
+
+### What served the tested URL
+
+Before the run I stopped the native uvicorn (PID 52044, working directory = this project) with SIGTERM; its log ends "Application shutdown complete". Port 8502 was confirmed free. During the API and browser checks, the only listener on `127.0.0.1:8502` was `com.docker.backend` (Docker Desktop's port forwarder). The container log recorded exactly 4 `POST /api/analyze` lines during the browser journey, which matches the journey's 4 analyze requests (valid image, VLM requested, corrupt PNG, empty file).
+
+### Build and image
+
+| Item | Value |
+|---|---|
+| First build (no cache) | Succeeded on the first attempt in 303 s, including `pip check` inside the build. No fixes were needed. |
+| Image size | 2,588 MB (2.41 GiB) unpacked. The Python venv layer is 1.81 GB: torch 718 MB, pyarrow 141 MB, scipy 111 MB, cv2 74 MB, pandas 72 MB, sklearn 49 MB, av 27 MB. Checkpoints 44.8 MB, frontend 0.3 MB. |
+| Compressed transfer size | 589 MB (`docker save \| gzip -1`, 26 s) |
+
+### Check results
 
 | Check | Result |
 |---|---|
-| Image build | **NOT RUN** (no Docker runtime) |
-| Container liveness / readiness / Docker health status | **NOT RUN** |
-| Frontend assets served from the container | **NOT RUN** |
-| Real image regression vs baseline | **NOT RUN** |
-| Invalid inputs against the container | **NOT RUN** |
-| Browser journey against the container | **NOT RUN** |
-| First-request and warm latency in the container | **NOT RUN** |
-| Container memory during inference | **NOT RUN** |
-| Restart → ready again → re-verify | **NOT RUN** |
+| `verify_api.py` (first run) | **31 PASS / 0 FAIL / 0 WARN** |
+| Browser journey against the container | **35/35 PASS** (click → rendered result 1.8 s) |
+| `docker compose restart` → liveness 8.8 s, ready 0.9 s later → `verify_api.py` again | **31 PASS / 0 FAIL / 0 WARN** (same container ID, new start time) |
+| Docker health status | `healthy` (the healthcheck probes `/api/ready`) |
+| Container log | No warnings or tracebacks; graceful shutdown on restart; warm-up logged at 0.8 s and 1.0 s |
+| `pytest` inside the container | **NOT RUN**: pytest is not in the runtime image. The black-box regression above covers the inference path; `pytest` passed natively (17 passed). |
 
-**Static checks only (all passed):**
-- `compose.yaml` parses.
-- Every `COPY` source exists.
-- `requirements-docker.txt` resolves for linux/x86_64 + CPython 3.12 using `pip install --dry-run --platform manylinux_2_28_x86_64 --only-binary=:all:`, both alone and with the lock as constraints. The result has 70 packages and no `nvidia-*` packages.
-- `frontend/package-lock.json` contains `@esbuild/linux-x64` and `@rollup/rollup-linux-x64-gnu`.
-- An emulated `.dockerignore` allow-list gives 61 files and about 45 MB.
-- `bash -n scripts/verify_docker.sh` passes.
+### Prediction regression vs SageMaker GPU baseline (tolerance 1e-3; see "Baseline and tolerance")
 
-Run `bash scripts/verify_docker.sh` to fill in this section. Its output goes to `outputs/api/docker_verify_<timestamp>/`.
+| Image | Field | Baseline (GPU, torch 2.8) | Container (CPU, torch 2.8.0+cpu) | \|Δ\| |
+|---|---|---|---|---|
+| image_17 | verdict / category / regions | AI-generated / Edge / shape / 1 | identical | — |
+| image_17 | ai_probability | 0.9669133 | 0.9669130 | 2.4e-7 |
+| image_17 | artifact_score | 0.9620969 | 0.9620970 | 1.2e-7 |
+| image_0 | verdict / category / regions | Authentic / Symbol / text / 0 | identical | — |
+| image_0 | ai_probability | 0.0783798 | 0.0783797 | 8.9e-8 |
+| image_0 | artifact_score | 0.7367661 | 0.7367663 | 1.8e-7 |
+
+The results were identical after the restart.
+
+### Readiness and latency (container, client-side `curl`/urllib timings)
+
+| Measurement | Value |
+|---|---|
+| Liveness after `up` / after `restart` | 8.0–8.5 s / 8.8 s |
+| Warm-up enabled: `/api/ready` before warm-up finishes | 503 `{"state":"warming_up"}` while `/api/health` was already 200 |
+| Ready after liveness (warm-up on) | 0.6 s (warm-up inference 0.76 s); 0.9 s after restart (warm-up 0.98 s) |
+| Warm-up disabled: `/api/ready` before any request | 503 `{"state":"not_started","cv_loaded":false}` |
+| **True cold first request** (warm-up off, includes model load) | **1.96 s**; then 1.58 s and 1.25 s |
+| First real request after warm-up | 2.74 s (first run), 1.26 s (after restart) |
+| **Warm requests** (5 sequential) | 1.16, 1.12, 1.27, 1.03, 1.05 s (median **1.12 s**); after restart 1.21–1.25 s (median 1.23 s) |
+| Limited to 2 CPUs (`docker run --cpus 2`) | warm-up 3.27 s; requests 1.96, 1.76, 1.60, 1.67, 1.93 s |
+| Limited to 1 CPU (`--cpus 1`) | warm-up 12.26 s; requests 3.18, 2.37, 3.11, 3.04, 2.43 s |
+
+### Memory (container)
+
+Every figure below is an observation from this run, not a guaranteed peak. "Kernel peak" is the cgroup v2 `memory.peak` high-water mark, which includes reclaimable page cache.
+
+| Scenario | Method | Value |
+|---|---|---|
+| Idle after warm-up | `docker stats` | 444.5 MiB / 2 GiB limit |
+| During `verify_api.py` (sequential requests) | `docker stats`, **measured interval median 2.01 s** (6 samples over 10.1 s) | min 526, median 550, highest sample **560 MiB** |
+| Since restart, after warm-up + 31 checks | kernel `memory.peak` | **593 MiB** |
+| Idle after a fresh restart | kernel `memory.peak` / `memory.current` / anon | 484 / 436 / 430 MiB |
+| **Worst case allowed by the app:** 4 concurrent 5400×3600 (19.4 MP) JPEG uploads (requests are processed one at a time by the model lock; finished at 3.9, 6.7, 8.9, 11.6 s) | `memory.current` + anon sampled **every 0.11 s** inside the container (221 samples) | highest sample **1036 MiB** (anon 1023 MiB) |
+| Same worst case | kernel `memory.peak` | **1146 MiB** |
+
+The earlier 2 s `docker stats` interval is longer than one inference (about 1.1 s), so that sampler could easily miss short spikes. That is why the 0.11 s in-container sampler and the kernel high-water mark were added.
+
+### Production stack (deploy/lightsail/compose.yaml) tested locally
+
+Run as a separate Compose project (`tracelens-deploytest`), with Caddy 2.11.9 in plain-HTTP mode on `127.0.0.1:8088`, then torn down with its own volumes. Other containers and volumes were not touched.
+
+| Check | Result |
+|---|---|
+| App reachable only through Caddy | PASS: the app container exposes `8502/tcp` with no host binding |
+| `verify_api.py` through Caddy | **31 PASS / 0 FAIL / 0 WARN** |
+| Browser journey through Caddy | **35/35 PASS** |
+| Security headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`; `Server` header removed |
+| 30 MB body | 413 from Caddy (before Python) |
+| Compression | `Content-Encoding: gzip` applied, but the analysis response only shrank 3,705,488 → 3,657,241 bytes (1.3%): 2.78 MB of PNG inside base64 |
+| `HEAD /` | 405 (FastAPI routes are GET-only; this was already the case and does not affect browsers, but it matters for uptime monitors that use HEAD) |
 
 ## Source-control evidence
 
@@ -157,4 +216,9 @@ Run `bash scripts/verify_docker.sh` to fill in this section. Its output goes to 
 | Remote vs working copy | 262 identical · 2 differ (`.gitignore`, `api_server.py`) · 0 only on GitHub |
 | Remote `api_server.py` vs the pre-M1 backup | Byte-identical |
 | Working tree after `git init` + mixed reset | Identical size and mtime for every file |
-| Secret-pattern scan of files to commit | No matches |
+| Secret-pattern scan of the full branch diff (`main..tracelens/dev`: AWS keys, GitHub tokens, private keys, password/secret/token assignments, email addresses) | No matches |
+| Checkpoint / research-output changes in the branch | 0 files under `checkpoints/` or `outputs/` |
+| Binary or generated files in the branch | None (22 files, about 1.3k lines of text) |
+| Repository location | Moved: `srivishnu06/…` → **`srivishnumahendran/evidence-based-ai-image-forensics`** (GitHub redirect notice on push); `origin` updated. Public repository, default branch `main` |
+| Push | `git push -u origin tracelens/dev` (normal push, no force), using the existing macOS keychain credential |
+| Pull request | **Draft PR #1**: https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/pull/1 (`tracelens/dev` → `main`; draft; not merged) |

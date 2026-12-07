@@ -40,14 +40,22 @@ Concepts that came up while building TraceLens, recorded to study later rather t
 - [ ] **Docker `HEALTHCHECK` and Compose healthchecks**: `start_period`, retries, and what "healthy" should mean.
 - [ ] **Compose port binding** `127.0.0.1:8502:8502` vs `8502:8502`, and memory limits.
 - [ ] **CPU architecture in images** (`linux/amd64` vs `linux/arm64`, e.g. AWS Graviton).
+- [ ] **Measuring container memory**: sampled values (`docker stats`, about 2 s apart) vs the cgroup v2 high-water mark (`memory.peak`); anonymous memory vs page cache; why a sample is not a guaranteed peak.
+- [ ] **CPU limits (`--cpus`)** and using them to predict latency on smaller cloud machines.
+- [ ] **Shipping images without a registry** (`docker save | ssh docker load`) vs a registry (ECR/GHCR), and image tags tied to git commits.
 
 ## Git and source control
 - [ ] **`git reset` modes** (`--soft` / mixed / `--hard`): why a mixed reset attached history without touching files.
 - [ ] **Remote-tracking branches, feature branches and PRs** vs pushing to `main`.
 - [ ] **Large binaries in Git**: plain blobs vs Git LFS vs release assets or S3; why moving existing files to LFS rewrites history.
-- [ ] **`.gitignore` semantics**: why ignoring a path does not untrack files that are already committed.
+- [ ] **`.gitignore` semantics**: why ignoring a path does not untrack files that are already committed, and how broad patterns (`README*`, `.env.*`) silently drop new files (use `git check-ignore -v`).
+- [ ] **Repository renames and redirects** on GitHub, and updating `origin` with `git remote set-url`.
+- [ ] **Draft pull requests** and the GitHub REST API; credential helpers (macOS keychain) and keeping tokens out of logs and process lists.
 
 ## Deployment (next milestones)
+- [ ] **Burstable CPU (Lightsail baseline %, burst capacity)**: turning a per-request CPU cost into a sustainable request rate.
+- [ ] **Swap as an OOM safety net** on small instances, and `vm.swappiness`.
+- [ ] **Let's Encrypt HTTP-01 challenges** (why port 80 stays open) and keeping Caddy's `/data` volume to avoid rate limits.
 - [ ] **EC2 instance sizing** from measured memory and CPU; instance families (t3 vs c7i) and burst credits.
 - [ ] **Reverse proxy with automatic TLS** (Caddy), and request body limits at the proxy.
 - [ ] **Container registries** (ECR) and image tagging.
