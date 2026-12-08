@@ -24,6 +24,7 @@ EOF
 cat > "$WORK/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 if [[ "$*" == *acme* ]]; then exit "${FAKE_ACME_RC:-0}"; fi
+if [[ "$*" == *hc-ping.example* ]]; then echo "${*: -1} ${*: -2:1}" >> "$CALLS.hb"; exit 0; fi
 printf '%s' "${FAKE_HTTP_CODE:-200}"; exit "${FAKE_CURL_RC:-0}"
 EOF
 cat > "$WORK/bin/openssl" <<'EOF'
@@ -39,7 +40,7 @@ chmod +x "$WORK/bin/"*
 export PATH="$WORK/bin:$PATH" TRACELENS_DIR="$WORK/app" CALLS="$WORK/calls" LOG="$WORK/log"
 export TRACELENS_HEALTHWATCH_STATE="$WORK/app/.restarts" CONFIRM_S=0
 pass=0; fail=0
-run() { : > "$CALLS"; : > "$LOG"; rm -f "$CALLS.n"; env "$@" bash "$WATCH" >/dev/null 2>&1; echo $?; }
+run() { : > "$CALLS"; : > "$LOG"; rm -f "$CALLS.n" "$CALLS.hb"; env "$@" bash "$WATCH" >/dev/null 2>&1; echo $?; }
 expect() { if eval "$2"; then pass=$((pass+1)); echo "PASS  $1"; else fail=$((fail+1)); echo "FAIL  $1"; echo "      log: $(tr '\n' '|' < "$LOG")"; echo "      calls: $(tr '\n' '|' < "$CALLS")"; fi; }
 reset_state() { rm -f "$TRACELENS_HEALTHWATCH_STATE"; }
 
@@ -88,6 +89,19 @@ expect "proxy error while the app is healthy: logged as EDGE, no restart" '[ ! -
 
 reset_state; rc=$(run FAKE_DISK=91)
 expect "disk pressure is reported" 'grep -q "DISK 91% used" "$LOG" && [ "$rc" = 1 ]'
+
+
+# ---- heartbeat (notification path) ----
+reset_state; rc=$(run FAKE_CERT_HOURS=100)
+expect "no heartbeat URL configured: nothing is pinged" '[ ! -e "$CALLS.hb" ]'
+echo "TRACELENS_HEARTBEAT_URL=https://hc-ping.example/uuid" >> "$WORK/app/.env"
+reset_state; rc=$(run FAKE_CERT_HOURS=100)
+expect "healthy: pings the success URL with the summary" 'grep -q "^https://hc-ping.example/uuid OK app=running/healthy" "$CALLS.hb"'
+reset_state; rc=$(run FAKE_CERT_HOURS=30)
+expect "certificate under 48 h without renewal: DEGRADED and pings /fail" '[ "$rc" = 1 ] && grep -q "^https://hc-ping.example/uuid/fail DEGRADED" "$CALLS.hb" && grep -q "^CERT expires in" "$LOG"'
+reset_state; rc=$(run FAKE_CURL_RC=60 FAKE_HTTP_CODE=000)
+expect "TLS failure: pings /fail, still no restart" '[ ! -s "$CALLS" ] && grep -q "^https://hc-ping.example/uuid/fail DEGRADED" "$CALLS.hb"'
+sed -i "/TRACELENS_HEARTBEAT_URL/d" "$WORK/app/.env"
 
 echo; echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]

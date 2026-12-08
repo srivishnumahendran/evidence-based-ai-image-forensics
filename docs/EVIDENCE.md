@@ -397,3 +397,21 @@ During the deliberate `docker compose restart`, the 5-minute cron watchdog ran w
 | Caddy certificate metadata (ARI) | Suggested window 2026-12-10 12:15:42–15:26:31 UTC; selected 2026-12-10 14:03:03 UTC. **Production renewal not yet observed** |
 | Alert delivery | Watchdog output goes to the journal only; no `sendmail`/`msmtp` on the host, and no Lightsail alarms or contact methods exist. **No person is notified** |
 | IAM | No IAM users before this step, only service-linked roles, no Identity Center, no Organization, root MFA **not** enabled, no access keys. Created `tracelens-operator` (no password, no keys) + `TraceLensLightsailOperator`. Access Analyzer `validate-policy`: no findings. Policy simulator: Sydney deploy/operate/teardown actions and `aws login` sign-in actions allowed; IAM, EC2, ECR, RDS, Lightsail DB/LB/bucket/snapshot, `GetInstanceAccessDetails` and writes in us-east-1 implicitly denied. **Sign-in validation as the operator: NOT RUN** (needs the owner to enable console access and MFA) |
+
+## Closeout follow-up (2026-12-08, all AWS calls with `--profile tracelens-operator`, region ap-southeast-2)
+
+| Check | Result |
+|---|---|
+| Owner's real run of `deploy/lightsail/iam/validate-operator.sh` | **9 passed, 0 failed; operator identity OK** (reported by the owner) |
+| `aws sts get-caller-identity` | `arn:aws:iam::****8125:user/tracelens-operator` |
+| Firewall before | 80, 443: `0.0.0.0/0` + `::/0`; 22: `49.195.16.189/32` + `lightsail-connect` |
+| Admin Mac public IPv4 (checkip.amazonaws.com) | `49.195.64.62`; SSH had been timing out since the home IP changed |
+| `put-instance-public-ports` (operator identity) | Succeeded. After: 80, 443 unchanged; 22: `49.195.64.62/32` + `lightsail-connect` only. `/api/ready` stayed 200 |
+| Public HTTPS, 05:25 UTC, macOS curl system trust | HTTP/2 200; SAN matched `16.178.65.23`; issuer YE1; expire date `Dec 13 21:21:51 2026 GMT` (135.8 h left); `/api/health` ok, v1.1.0, ready |
+| Containers / watchdog | `caddy` and `tracelens` up 23 h (healthy), not restarted; watchdog `OK … cert_hours_left=135 restarts_6h=0/3`. Only non-OK lines in 24 h: the 3 known race lines at 2026-12-07 06:20 UTC. No `.maintenance` flag; `caddy_data` volume present |
+| Production renewal | **Not yet observed** (expected). Caddy refreshes ARI regularly: window 2026-12-10 12:15:42–15:26:31 UTC; latest selected time 2026-12-10 14:01:43 UTC (Caddy re-randomises it inside the window) |
+| Watchdog with heartbeat (`healthwatch.sh` copied to the instance; previous copy kept as `healthwatch.sh.before-heartbeat`) | Ran once by hand: `OK`, exit 0; no heartbeat URL configured yet, so nothing was sent. No restart |
+| `tests/deploy/test_healthwatch.sh` (Linux container) | **18/18** (4 new heartbeat scenarios: none configured, OK ping, `/fail` when under 48 h, `/fail` on TLS failure with no restart) |
+| shellcheck (`healthwatch.sh`, `validate-operator.sh`), actionlint (all workflows) | clean |
+| External probe script from `uptime.yml`, run in a Linux container | Threshold 48 h: pass (`SAN=IP Address:16.178.65.23 issuer=Let's Encrypt/YE1 hours_left=135.8`). Threshold 200 h: fails as intended |
+| Free monitoring tiers | UptimeRobot free: no certificate checks or expiry alerts. Better Stack docs: "Certificate expiration alerts require a paid plan". Healthchecks.io Hobbyist: $0, 20 checks |

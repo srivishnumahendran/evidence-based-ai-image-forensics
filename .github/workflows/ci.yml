@@ -81,7 +81,7 @@ jobs:
       - name: Container becomes ready and answers the API
         run: |
           docker run -d --name tl -p 127.0.0.1:8502:8502 tracelens:ci
-          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8502/api/ready && break; sleep 2; done
+          for _ in $(seq 1 90); do curl -sf http://127.0.0.1:8502/api/ready && break; sleep 2; done
           curl -sf http://127.0.0.1:8502/api/ready
           python3 tests/e2e/verify_api.py http://127.0.0.1:8502
       - if: always()

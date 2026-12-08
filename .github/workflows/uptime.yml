@@ -1,0 +1,54 @@
+# External uptime and certificate check for the public demo, run by GitHub from outside AWS.
+# Free for public repositories. Uses no secrets and no cloud credentials.
+# Scheduled runs only start once this file is on the default branch (main), and GitHub pauses
+# schedules after 60 days without repository activity. A failed run emails the person who last
+# changed the cron line (and, for manual runs, whoever started it), if GitHub Actions
+# notifications are enabled in their settings.
+name: Public uptime and certificate
+
+on:
+  schedule:
+    - cron: "17 * * * *"          # hourly; GitHub may delay scheduled runs
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: "Fail on purpose to test that the notification reaches you"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      SITE: 16.178.65.23
+      MIN_CERT_HOURS: 48           # Caddy renews ~3 days before expiry; under 48 h means renewal is failing
+    steps:
+      - name: Readiness over HTTPS with normal certificate validation
+        run: |
+          body=$(curl -fsS --max-time 30 --retry 2 --retry-delay 10 "https://$SITE/api/ready")
+          echo "$body"
+          echo "$body" | grep -q '"ready":true'
+      - name: Certificate issuer, IP SAN and hours left
+        run: |
+          python3 - <<'PY'
+          import os, socket, ssl, sys, time
+          site, minimum = os.environ["SITE"], float(os.environ["MIN_CERT_HOURS"])
+          ctx = ssl.create_default_context()          # system trust store, hostname/IP checked
+          with socket.create_connection((site, 443), timeout=20) as raw, ctx.wrap_socket(raw, server_hostname=site) as tls:
+              cert = tls.getpeercert()
+          left = (ssl.cert_time_to_seconds(cert["notAfter"]) - time.time()) / 3600
+          issuer = dict(x[0] for x in cert["issuer"])
+          print(f"SAN={cert['subjectAltName']} issuer={issuer.get('organizationName')}/{issuer.get('commonName')} "
+                f"notAfter={cert['notAfter']} hours_left={left:.1f}")
+          if left < minimum:
+              sys.exit(f"Certificate has {left:.1f} h left (< {minimum:.0f} h): renewal is failing. See RUNBOOK.")
+          PY
+      - name: Simulated failure (notification test)
+        if: ${{ inputs.simulate_failure }}
+        run: |
+          echo "Deliberate failure requested to test notifications."
+          exit 1

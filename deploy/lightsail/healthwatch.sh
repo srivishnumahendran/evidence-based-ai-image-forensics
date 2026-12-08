@@ -10,8 +10,13 @@
 #         127.0.0.1 but validating the certificate for the public IP. A TLS, certificate or
 #         proxy failure NEVER restarts the app: restarting cannot fix it and would only cause
 #         outages. Caddy is restarted only if its container is not running (same budget).
-#         Certificate expiry under 24 h is logged as a renewal failure, with an ACME
-#         reachability probe to tell a network problem from a CA-side problem.
+#         Certificate expiry under 48 h is logged as a renewal failure (Caddy renews ~3 days
+#         before expiry), with an ACME reachability probe to tell a network problem from a
+#         CA-side problem.
+#   ALERT Optional: if TRACELENS_HEARTBEAT_URL is set in .env (a Healthchecks.io-style ping URL),
+#         an OK run pings it and any other result pings <url>/fail with the summary line. The
+#         service emails a person on /fail, and also when pings stop (host or cron down).
+#         The journal alone notifies nobody.
 # Exit status: 0 OK, 1 degraded (logged), 2 misconfigured.
 set -uo pipefail
 
@@ -19,7 +24,7 @@ DIR=${TRACELENS_DIR:-/opt/tracelens}
 STATE=${TRACELENS_HEALTHWATCH_STATE:-$DIR/.healthwatch-restarts}
 MAX_RESTARTS=${MAX_RESTARTS:-3}
 RESTART_WINDOW_H=${RESTART_WINDOW_H:-6}
-CERT_WARN_H=${CERT_WARN_H:-24}
+CERT_WARN_H=${CERT_WARN_H:-48}
 ACME_DIRECTORY=${ACME_DIRECTORY:-https://acme-v02.api.letsencrypt.org/directory}
 CONFIRM_S=${CONFIRM_S:-60}   # a container must still be down after this long before it is restarted
 
@@ -27,6 +32,7 @@ say() { logger -t tracelens-healthwatch -- "$*"; }
 cd "$DIR" 2>/dev/null || { say "CONFIG cannot cd to $DIR"; exit 2; }
 SITE=$(grep -E '^TRACELENS_SITE_ADDRESS=' .env 2>/dev/null | cut -d= -f2-)
 [ -n "$SITE" ] || { say "CONFIG TRACELENS_SITE_ADDRESS missing in $DIR/.env"; exit 2; }
+HEARTBEAT_URL=$(grep -E '^TRACELENS_HEARTBEAT_URL=' .env 2>/dev/null | cut -d= -f2-)
 now=$(date +%s)
 
 # Restart budget: one timestamp per restart; entries older than the window are forgotten.
@@ -83,7 +89,7 @@ else
         edge="tls-curl-$rc"; status=DEGRADED
         say "TLS certificate/handshake failure (curl exit $rc). App not restarted. Check: docker compose logs --tail 200 caddy | grep -i -E 'certificate|acme|tls'" ;;
     7)  edge=proxy-refused; status=DEGRADED; say "EDGE connection to 127.0.0.1:443 refused although Caddy is running: docker compose logs caddy" ;;
-    28) edge=timeout; status=DEGRADED; say "EDGE HTTPS readiness timed out (app health: $app_health)" ;;
+    28) edge="timeout"; status=DEGRADED; say "EDGE HTTPS readiness timed out (app health: $app_health)" ;;
     *)  edge="curl-$rc"; status=DEGRADED; say "EDGE HTTPS check failed (curl exit $rc)" ;;
   esac
 fi
@@ -102,5 +108,12 @@ fi
 disk=$(df --output=pcent / | tail -1 | tr -dc '0-9')
 [ "${disk:-0}" -ge 85 ] && { status=DEGRADED; say "DISK ${disk}% used: docker image prune -a --filter until=168h"; }
 
-say "$status app=$app_health edge=$edge cert_hours_left=$cert_left_h restarts_${RESTART_WINDOW_H}h=$used/$MAX_RESTARTS disk=${disk}% mem_avail_mb=$(free -m | awk '/Mem:/ {print $7}') load=$(cut -d' ' -f1-3 /proc/loadavg)"
+summary="$status app=$app_health edge=$edge cert_hours_left=$cert_left_h restarts_${RESTART_WINDOW_H}h=$used/$MAX_RESTARTS disk=${disk}% mem_avail_mb=$(free -m | awk '/Mem:/ {print $7}') load=$(cut -d' ' -f1-3 /proc/loadavg)"
+say "$summary"
+
+if [ -n "$HEARTBEAT_URL" ]; then
+  if [ "$status" = OK ]; then hb_url=$HEARTBEAT_URL; else hb_url=${HEARTBEAT_URL%/}/fail; fi
+  curl -fsS --max-time 10 --retry 2 -o /dev/null --data-raw "$summary" "$hb_url" 2>/dev/null \
+    || say "ALERT heartbeat ping failed (the monitoring service will alert when pings stop)"
+fi
 [ "$status" = OK ]

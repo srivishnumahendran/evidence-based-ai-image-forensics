@@ -91,7 +91,7 @@ Recorded on saved SageMaker runs (details and caveats: [docs/REPORT_RESULTS.md](
 - **Stage 2 (X-AIGD):** global spatial AP 0.2257, pointing accuracy 0.4046 and artifact macro F1 0.4449 on a 138-image internal validation split, which was also used for checkpoint and threshold selection. Rare categories (colour 7, physics 9, commonsense 13 positives) are unreliable.
 - **VLM:** qualitative only. It has produced unsupported claims (e.g. a "headless" statue), so it is experimental and off by default.
 
-Known limits: unseen generators, edited or recompressed photos, and images far from the training distribution. Scores are not calibrated probabilities. No independent external validation has been done.
+Known limits: unseen generators, edited or recompressed photos, and images far from the training distribution. Scores are not calibrated probabilities. No independent external validation has been done. Which files support each figure, and what a robustness evaluation still needs: [docs/RESEARCH_AUDIT.md](docs/RESEARCH_AUDIT.md).
 
 ## API
 

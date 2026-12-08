@@ -20,7 +20,7 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 | Instance | `tracelens-1` (`i-0dc63fb2cc7543084`), Linux/Unix, Ubuntu 24.04 LTS, bundle `small_3_2` (US$12, 2 GB, 2 vCPU, 60 GB, 1,536 GB transfer, public IPv4) |
 | Static IP | `tracelens-ip` = `16.178.65.23` |
 | SSH key | `tracelens-admin` (RSA-4096, generated locally at `~/.ssh/tracelens-lightsail`; only the public key is uploaded; fingerprint `fa:11:c3:b7:09:05:20:d4:af:90:39:5f:0b:9a:07:c3`) |
-| Firewall | TCP 80 and 443 open to everyone (IPv4 and IPv6); TCP 22 only from the admin's current IP/32 plus Lightsail browser SSH (`lightsail-connect`); nothing else |
+| Firewall | TCP 80 and 443 open to everyone (IPv4 and IPv6); TCP 22 only from the admin's current IP/32 (updated 2026-12-08 from `49.195.16.189/32` to `49.195.64.62/32` after the home IP changed) plus Lightsail browser SSH (`lightsail-connect`); nothing else |
 | Public URL | `https://16.178.65.23/` |
 
 ## HTTPS on a bare IP address (no domain)
@@ -30,7 +30,7 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 - **`default_sni` is required.** Browsers send no SNI for IP URLs, and behind Lightsail NAT plus Docker port forwarding, Caddy only sees its container address. A local reproduction showed that without `default_sni` every handshake fails (`tlsv1 alert internal error`), and with it they succeed.
 - **Renewal** is configured to be automatic and is handled by Caddy (ACME Renewal Information, ARI, plus Caddy's own lifetime checks). Renewed certificates are hot-swapped without a restart. No cron job or Certbot is needed. **Tested only against Pebble** (Let's Encrypt's test server): Caddy 2.11.9 renewed 240 s certificates every ~2.3 min, the served serial changed, and strict verification passed throughout. **Production renewal has not been observed yet**; see "Certificate renewal: production follow-up".
 - **Persistence:** certificates and the ACME account live in the `caddy_data` volume. A restart reloads them instead of re-issuing. **Never run `docker compose down -v`** on the server: it deletes certificates and risks Let's Encrypt rate limits.
-- **Watchdog:** `healthwatch.sh` (cron, every 5 min) logs the hours left on the certificate and warns below 24 h. A certificate or TLS problem **never** restarts the app (see "Watchdog" below). **Its warnings only go to the instance's system journal; nobody is notified.** Certificate monitoring is therefore *not* complete: a person has to run the check below.
+- **Watchdog:** `healthwatch.sh` (cron, every 5 min) logs the hours left on the certificate and warns below 48 h. A certificate or TLS problem **never** restarts the app (see "Watchdog" below). Its warnings reach a person only once the heartbeat in "Alerting" is configured **and a test notification has been received**. Until then, a person has to run the check below.
 - **Not used:** self-signed or staging certificates, or browser-warning bypasses. To rehearse issuance against Let's Encrypt **staging** first, set `TRACELENS_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` in `.env`. A staging certificate is **not** a successful deployment, so switch back to production and verify trust afterwards.
 
 ### Certificate renewal: production follow-up
@@ -136,7 +136,8 @@ Validation done as root: Access Analyzer `validate-policy` returned no findings.
    bash deploy/lightsail/iam/validate-operator.sh tracelens-operator
    ```
    The script makes read-only calls (identity, instance, static IP, port states, metrics) and expects IAM, EC2 and out-of-region writes to be denied. It creates nothing.
-4. When it reports `operator identity OK`, use `AWS_PROFILE=tracelens-operator` for `provision.sh` and the teardown commands, and stop signing in as root for routine work. Root access is not removed; keep it, with MFA, for account-level tasks.
+4. ✅ **Done 2026-12-08:** the owner completed steps 2–3, and the real `validate-operator.sh` run reported **9 passed, 0 failed; operator identity OK**. `aws sts get-caller-identity --profile tracelens-operator` returns `user/tracelens-operator`. All AWS work since then uses `--profile tracelens-operator` (region `ap-southeast-2`). Step 1 (root MFA) is the owner's to confirm.
+5. When it reports `operator identity OK`, use `AWS_PROFILE=tracelens-operator` for `provision.sh` and the teardown commands, and stop signing in as root for routine work. Root access is not removed; keep it, with MFA, for account-level tasks.
 
 ## 1. Provision (idempotent; reuses existing `tracelens-*` resources)
 
@@ -198,12 +199,30 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
 |---|---|---|
 | APP | Docker health of `tracelens`: missing, exited, unhealthy | Re-checks after 60 s; if still failing, restarts **only the app**, at most 3 restarts per 6 h (state in `.healthwatch-restarts`), then logs `ESCALATE` and stops restarting |
 | EDGE | Caddy container down; HTTPS readiness via `127.0.0.1:443` with full verification, classified by curl exit code (TLS/certificate 35/51/53/54/58/59/60/…, refused 7, timeout 28, proxy HTTP error) | Restarts Caddy only if its container is not running (same budget). TLS, certificate, timeout and proxy errors are **logged, never restarted** |
-| CERT | Hours left on the served certificate; under 24 h also probes the Let's Encrypt API | Logs whether the CA is reachable from the host. Never restarts anything |
+| CERT | Hours left on the served certificate; under 48 h also probes the Let's Encrypt API | Logs whether the CA is reachable from the host. Never restarts anything |
 | Host | disk ≥ 85 %, available memory, load | Logged |
 
-`MAINTENANCE` in the log means the `.maintenance` flag was present; `TRANSIENT` means a failure cleared within the 60 s re-check. Scenario tests: `tests/deploy/test_healthwatch.sh` (14 scenarios, stubbed Docker/curl/openssl).
+`MAINTENANCE` in the log means the `.maintenance` flag was present; `TRANSIENT` means a failure cleared within the 60 s re-check. Scenario tests: `tests/deploy/test_healthwatch.sh` (18 scenarios, stubbed Docker/curl/openssl).
 
-**Monitoring:** nothing currently notifies a person. The watchdog's `DEGRADED`, `ESCALATE` and `CERT` lines go only to the instance's journal, and no Lightsail alarm or contact method exists. The Lightsail console's instance metrics (CPU, burst capacity, network, status checks) are included in the plan. Optional email alarms need a verified email contact method (`aws lightsail create-contact-method`) and `aws lightsail put-alarm`; they're not created by default because they need your email address.
+### Alerting (what reaches a person)
+
+| Layer | Mechanism | Covers | Cost | Status |
+|---|---|---|---|---|
+| On-host heartbeat | `healthwatch.sh` pings `TRACELENS_HEARTBEAT_URL` (Healthchecks.io free "Hobbyist" plan, 20 checks) on every OK run, or `<url>/fail` with the summary line otherwise. Healthchecks.io emails when it gets `/fail` **or when pings stop** (host down, cron broken, network cut) | app health, local HTTPS with full verification, certificate under 48 h, restart escalation, disk; silence = host/cron down | free | ⏳ code installed on the instance; **inactive until you create the check and give me the ping URL** |
+| External probe | `.github/workflows/uptime.yml`: hourly from GitHub's runners, `/api/ready` over HTTPS with normal validation, plus issuer/IP SAN and fail under 48 h left. A failed run emails the person who last changed its cron line, if Actions notifications are on | public reachability and public trust from outside AWS | free (public repository) | ⏳ **starts only once the file is on `main`** (GitHub runs schedules from the default branch only) |
+| Journal | `journalctl -t tracelens-healthwatch` | everything above | free | ✅ active, but notifies nobody |
+
+Free tiers checked 2026-12-08: UptimeRobot's free plan does not check certificates or alert on expiry; Better Stack's docs say certificate-expiration alerts need a paid plan. Neither is used.
+
+**Set up the heartbeat (owner steps):**
+1. Sign up at <https://healthchecks.io> (free) with the email address that should get alerts.
+2. *Add Check* → name `tracelens-healthwatch`, schedule **Period 5 minutes, Grace 10 minutes**. Under *Integrations* the account email is enabled by default.
+3. Send me the check's **ping URL** (`https://hc-ping.com/<uuid>`). Treat it as private: anyone holding it can mark the check up or down. I'll add it to `/opt/tracelens/.env` on the instance (mode 600, never in Git), and the next cron run starts pinging. No restart is needed.
+4. **Test:** on the instance run `curl -fsS --data-raw "TraceLens alert test" "$(grep ^TRACELENS_HEARTBEAT_URL= /opt/tracelens/.env | cut -d= -f2-)/fail"`, confirm the email arrives, then the next OK run (≤ 5 min) sends a "back up" email. Healthchecks.io's *Integrations → Test!* button also works. **Alerts count as working only after you've received that email.**
+
+**External probe test (after merge):** *Actions → Public uptime and certificate → Run workflow* with `simulate_failure` ticked; confirm the failure email, then run it again unticked.
+
+**Lightsail metrics:** the Lightsail console's instance metrics (CPU, burst capacity, network, status checks) are included in the plan. Email alarms would need a contact method and `put-alarm`; they aren't created, because they cover instance health only, not the certificate.
 
 ## Teardown (stops all charges)
 
