@@ -4,7 +4,7 @@
 
 > **Research prototype.** Predictions and highlighted regions are model outputs, not proof of an image's origin. Do not use TraceLens as a forensic certification service.
 
-**Live demo:** <https://16.178.65.23/> · verified on 2026-12-07 with normal certificate validation (`tests/e2e/verify_public.sh`). It runs on a single small CPU server, so an analysis takes about 2 seconds and only two can be in progress at once. The certificate is a short-lived Let's Encrypt certificate for the IP address that Caddy is set to renew automatically; if the demo is down, see [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md).
+**Live demo:** <https://16.178.65.23/> · verified on 2026-12-07 with normal certificate validation (`tests/e2e/verify_public.sh`). It runs on a single small CPU server, so an analysis takes about 2 seconds and only two can be in progress at once. The certificate is a short-lived (about 6-day) Let's Encrypt certificate for the IP address. Caddy is set to renew it automatically; the first production renewal is due before 14 December 2026 (AEDT) and is checked by hand; if the demo is down, see [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md).
 
 ![TraceLens result view: model prediction, artifact signal, candidate regions and side-by-side evidence](docs/screenshots/after/desktop-result.png)
 
@@ -141,4 +141,4 @@ Do not commit credentials, datasets or user images.
 
 TraceLens is built on **Evidence-Based AI Image Forensics using Vision-Language Models**, a UTS 32040 Industry Project (2026). The research record is in [docs/research/](docs/research/README.md).
 
-**No licence has been chosen for this repository yet**, so the default "all rights reserved" applies until a `LICENSE` file is added. Third-party components keep their own licences: PyTorch, timm/DeiT, FastAPI, React, Vite, lucide and Caddy, plus Qwen2.5-VL and the Tiny-GenImage and X-AIGD datasets. Check each upstream licence or model or dataset card before reusing weights or data.
+**No licence has been chosen for this repository yet**, so the default "all rights reserved" applies until a `LICENSE` file is added. Third-party components keep their own licences: PyTorch, timm/DeiT, FastAPI, React, Vite, lucide and Caddy, plus Qwen2.5-VL and the Tiny-GenImage and X-AIGD datasets. Check each upstream licence or model or dataset card before reusing weights or data. Ownership questions and the decisions still open are listed in [docs/LICENSING.md](docs/LICENSING.md).

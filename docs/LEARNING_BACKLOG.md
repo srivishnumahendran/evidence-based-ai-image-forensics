@@ -2,6 +2,10 @@
 
 Concepts that came up while building TraceLens, recorded to study later rather than taught mid-task. Each entry says where it appears in this project. Mark an item `[x]` once you understand it.
 
+## Pending hands-on task (not done)
+
+- [ ] **Training / robustness experiment.** Still **pending**. Deploying the existing checkpoints in TraceLens v1.1 does **not** complete it: no model was retrained, fine-tuned or stress-tested in this release.
+
 ## Python packaging and environments
 - [ ] **Wheels and platform tags** (`macosx_10_9_x86_64`, `manylinux_2_28_x86_64`, `cp312`): why torch 2.8 installs on Linux but not on an Intel Mac. *Where:* `requirements-cpu-macos-intel.txt` vs `requirements-docker.txt`.
 - [ ] **Local version labels and extra indexes** (`torch==2.8.0+cpu`, `--extra-index-url https://download.pytorch.org/whl/cpu`): how to get a CPU-only torch without about 3 GB of CUDA libraries.
@@ -67,3 +71,10 @@ Concepts that came up while building TraceLens, recorded to study later rather t
 - [ ] **Reverse proxy with automatic TLS** (Caddy), and request body limits at the proxy.
 - [ ] **Container registries** (ECR) and image tagging.
 - [ ] **Cost estimation and teardown plans** before provisioning.
+
+## Cloud operations (from the v1.1 deployment)
+- [ ] **IAM least privilege:** managed vs customer policies, `aws:RequestedRegion` conditions, the IAM policy simulator, Access Analyzer validation, and why root should only do account tasks. *Where:* `deploy/lightsail/iam/`.
+- [ ] **ACME Renewal Information (ARI)** and short-lived certificates: how the CA suggests a renewal window, and why a 6-day certificate needs monitoring that reaches a person. *Where:* RUNBOOK "Certificate renewal: production follow-up".
+- [ ] **Burst-capable CPUs:** baseline vs burst credits on Lightsail, and why a one-off test doesn't measure sustained capacity.
+- [ ] **Watchdog debouncing and maintenance windows:** why a health checker must not race manual operations. *Where:* `deploy/lightsail/healthwatch.sh`.
+

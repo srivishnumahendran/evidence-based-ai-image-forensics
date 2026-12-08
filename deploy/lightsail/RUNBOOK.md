@@ -28,18 +28,46 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 - **Let's Encrypt** issues IP-address certificates only under the **`shortlived` profile**, which gives about 6 days of validity. This has been generally available since 2026-01-15. The production ACME directory advertises `shortlived` (checked 2026-12-07).
 - **Caddy's default** for an IP site is its *internal, untrusted* CA. That's why the Caddyfile sets `tls { issuer acme { dir {$TRACELENS_ACME_CA}; profile shortlived } }` explicitly. `caddy adapt` confirms the IP's only issuer is Let's Encrypt production with `profile: shortlived`.
 - **`default_sni` is required.** Browsers send no SNI for IP URLs, and behind Lightsail NAT plus Docker port forwarding, Caddy only sees its container address. A local reproduction showed that without `default_sni` every handshake fails (`tlsv1 alert internal error`), and with it they succeed.
-- **Renewal** is automatic and handled by Caddy (ACME Renewal Information plus Caddy's own lifetime checks). Renewed certificates are hot-swapped without a restart. No cron job or Certbot is needed. This was tested with Caddy 2.11.9 and Pebble on 240 s certificates: it renewed every ~2.3 min, the served serial changed, and strict verification passed throughout.
+- **Renewal** is configured to be automatic and is handled by Caddy (ACME Renewal Information, ARI, plus Caddy's own lifetime checks). Renewed certificates are hot-swapped without a restart. No cron job or Certbot is needed. **Tested only against Pebble** (Let's Encrypt's test server): Caddy 2.11.9 renewed 240 s certificates every ~2.3 min, the served serial changed, and strict verification passed throughout. **Production renewal has not been observed yet**; see "Certificate renewal: production follow-up".
 - **Persistence:** certificates and the ACME account live in the `caddy_data` volume. A restart reloads them instead of re-issuing. **Never run `docker compose down -v`** on the server: it deletes certificates and risks Let's Encrypt rate limits.
-- **Watchdog:** `healthwatch.sh` (cron, every 5 min) logs the hours left on the certificate and warns below 24 h. Caddy normally renews with about 2 days left, so the warning means renewal is failing. A certificate or TLS problem **never** restarts the app (see "Watchdog" below).
+- **Watchdog:** `healthwatch.sh` (cron, every 5 min) logs the hours left on the certificate and warns below 24 h. A certificate or TLS problem **never** restarts the app (see "Watchdog" below). **Its warnings only go to the instance's system journal; nobody is notified.** Certificate monitoring is therefore *not* complete: a person has to run the check below.
 - **Not used:** self-signed or staging certificates, or browser-warning bypasses. To rehearse issuance against Let's Encrypt **staging** first, set `TRACELENS_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` in `.env`. A staging certificate is **not** a successful deployment, so switch back to production and verify trust afterwards.
 
-### Certificate renewal procedure
+### Certificate renewal: production follow-up
+
+**Current certificate (checked 2026-12-07 06:50 UTC from the admin Mac, normal validation):** issuer Let's Encrypt `YE1`, SAN `IP Address:16.178.65.23`, serial `06601630686A70D9FBF5128A3911EC92A5EF`, valid 2026-12-07 05:21:52 UTC → **2026-12-13 21:21:51 UTC (14 December 08:21 AEDT)**.
+
+**Renewal evidence so far (production):** Caddy has fetched Let's Encrypt's ARI renewal window and stored it with the certificate (`/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/16.178.65.23/16.178.65.23.json`). Suggested window 2026-12-10 12:15–15:26 UTC; Caddy's selected renewal time **2026-12-10 14:03 UTC (11 December 01:03 AEDT)**. This shows renewal is *scheduled*. It does not show that renewal succeeded.
+
+| | Status |
+|---|---|
+| Renewal against the test server (Pebble, local) | ✅ observed repeatedly |
+| Renewal against Let's Encrypt production | ⏳ **not yet observed**; first check due **Friday 11 December 2026 (AEDT), any time after 02:00** |
+
+**First production renewal check: 11 December 2026.** From the project root on the Mac:
+
+```bash
+curl -vsS -o /dev/null https://16.178.65.23/api/ready 2>&1 | grep -E 'expire date|subjectAltName|issuer|HTTP/'
+ssh -i ~/.ssh/tracelens-lightsail ubuntu@16.178.65.23 'journalctl -t tracelens-healthwatch -n 1 -o cat; cd /opt/tracelens && docker compose logs caddy --since 120h --no-log-prefix | grep -v http.log.access | grep -iE "renew|obtain|error|fail" | tail -8'
+```
+
+**Renewed** = `expire date` is later than `Dec 13 21:21:51 2026 GMT`, `subjectAltName` still matches `16.178.65.23`, and the Caddy log shows `certificate renewed successfully`. Record the new serial and dates in docs/EVIDENCE.md. Until then, describe renewal as tested on Pebble only.
+
+**If fewer than 48 hours remain (after 2026-12-11 21:21 UTC = 12 December 08:21 AEDT) and the certificate has not renewed:**
+
+1. Diagnose; don't restart yet: `docker compose logs caddy --since 48h | grep -v http.log.access | grep -iE "acme|renew|error"`. Check that TCP 80 and 443 are open in the Lightsail firewall (`aws lightsail get-instance-port-states --instance-name tracelens-1`), that `tracelens-ip` is still attached to `tracelens-1`, and that the host reaches Let's Encrypt: `curl -sS -o /dev/null -w '%{http_code}\n' https://acme-v02.api.letsencrypt.org/directory`.
+2. Fix the cause you found (firewall, static IP, `.env` `TRACELENS_SITE_ADDRESS`, disk space).
+3. Then trigger **one** retry: `touch .maintenance && docker compose restart caddy; rm -f .maintenance`. Caddy reuses its stored account and retries with its own back-off. Check again after 15 minutes.
+4. **Do not** force issuance repeatedly, loop restarts, delete `caddy_data`, or run `docker compose down -v`. Let's Encrypt rate-limits failed validations and repeated issuance, and lockout would extend the outage.
+5. If it is still not renewed with less than 24 h left, update the README's "Live demo" line to say the demo is temporarily unavailable. Never tell users to click through a certificate warning, and do not switch to a staging or self-signed certificate.
+
+### Certificate renewal procedure (general)
 
 | Situation | Action |
 |---|---|
 | Normal | Nothing to do. Check with `journalctl -t tracelens-healthwatch -n 5` (`cert_hours_left`) and `docker compose logs caddy \| grep -i certif` |
-| `cert_hours_left` < 24 or a renewal error in the Caddy log | `docker compose logs caddy` → check that port 80/443 are open in the Lightsail firewall and that the static IP is still attached → `docker compose restart caddy`, which retries immediately using the stored account |
-| Certificate expired | Same as above. While it's expired, browsers will show an error: do not tell users to bypass it |
+| `cert_hours_left` < 48 without renewal | Follow the 5 steps above |
+| Certificate expired | Same steps. While it's expired, browsers will show an error: do not tell users to bypass it |
 | Static IP changed (new IP) | Update `TRACELENS_SITE_ADDRESS` in `.env`, then run `docker compose up -d`. Caddy obtains a certificate for the new IP |
 
 ## Measured requirements
@@ -77,21 +105,36 @@ The Lightsail latencies were measured with almost no burst credit, so they are c
 
 Not counted: any free-tier credit; domain (none); paid monitoring (none). A one-week demo costs about A$5. Exchange-rate movement of ±10% changes the total by about ±A$2.
 
-## 0. Prerequisites (done once on 2026-12-07)
+## 0. Prerequisites and AWS access
 
-1. **Install AWS CLI v2** (≥ 2.32 for `aws login`; the official installer supports Intel Macs on macOS 11+):
+1. **AWS CLI v2** (≥ 2.32 for `aws login`) is installed user-locally at `~/aws-cli/aws`. Official installer: `curl -fsSL https://awscli.amazonaws.com/AWSCLIV2.pkg -o /tmp/AWSCLIV2.pkg && sudo installer -pkg /tmp/AWSCLIV2.pkg -target /`.
+2. **Sign in with temporary credentials only** (`aws login`; no access keys anywhere).
+
+### Operator identity: moving off the root user
+
+The first deployment (2026-12-07) used the **root user** through `aws login` (temporary credentials; the account has no access keys). On inspection the account had no IAM users, only AWS service-linked roles (2), no IAM Identity Center instance and no AWS Organization, and **root MFA was not enabled**. Identity Center would need an Organization; for one person and one Lightsail stack, an IAM user signing in with `aws login` (console credentials, no access keys) is the smallest change.
+
+Created on 2026-12-07 (IAM is free):
+
+| Item | Value |
+|---|---|
+| IAM user | `tracelens-operator` (tag `project=tracelens`). **No console password, no MFA and no access keys yet** |
+| Customer-managed policy | `TraceLensLightsailOperator`, source [iam/tracelens-operator-policy.json](iam/tracelens-operator-policy.json). Lightsail inventory reads in every region (to detect stray resources); everything else only when `aws:RequestedRegion` = `ap-southeast-2`: the reads, create/attach/import/ports used by `provision.sh`, start/stop/reboot, metrics, alarms and contact methods, and the teardown deletes. No IAM, EC2, ECR, database, load balancer, bucket or snapshot creation, and no `GetInstanceAccessDetails` |
+| AWS managed policies | `SignInLocalDevelopmentAccess` (needed by `aws login`), `IAMUserChangePassword` |
+
+Validation done as root: Access Analyzer `validate-policy` returned no findings. The IAM policy simulator on the user returned **allowed** for the 11 Sydney operations the scripts use and for `signin:AuthorizeOAuth2Access`/`CreateOAuth2Token`. It returned **implicitDeny** for create/delete in `us-east-1`, and for `iam:CreateUser`, `iam:CreateAccessKey`, `iam:AttachUserPolicy`, `ec2:RunInstances`, `ecr:CreateRepository`, `rds:CreateDBInstance`, Lightsail databases, load balancers, buckets and snapshots, and `GetInstanceAccessDetails`.
+
+**Manual steps (interactive; need the account owner):**
+
+1. **Enable MFA on the root user:** AWS console as root → account name (top right) → *Security credentials* → *Multi-factor authentication* → *Assign MFA device*.
+2. **Give the operator console access:** IAM → Users → `tracelens-operator` → *Security credentials* → *Console access: Enable* → custom password. Then, on the same tab, *Assign MFA device*.
+3. **Sign in as the operator on the Mac** (use the account ID and `tracelens-operator`, not the root email):
    ```bash
-   curl -fsSL "https://awscli.amazonaws.com/AWSCLIV2.pkg" -o /tmp/AWSCLIV2.pkg
-   sudo installer -pkg /tmp/AWSCLIV2.pkg -target /
-   aws --version
+   ~/aws-cli/aws login --profile tracelens-operator --region ap-southeast-2
+   bash deploy/lightsail/iam/validate-operator.sh tracelens-operator
    ```
-2. **Sign in** with your console identity. This gives temporary credentials, with no long-term keys stored on the Mac:
-   ```bash
-   aws login --region ap-southeast-2
-   aws sts get-caller-identity
-   ```
-   Use an **IAM user/role with Lightsail permissions** (e.g. `lightsail:*` on your account) plus the `SignInLocalDevelopmentAccess` managed policy. The root user also works, but isn't recommended for routine use.
-3. Optional but recommended: in the Billing console, create an **AWS Budget** at about US$30/month with email alerts (A$50 ≈ US$30 after GST). AWS Budgets has no separate charge for a basic cost budget on most accounts; check the console before creating it.
+   The script makes read-only calls (identity, instance, static IP, port states, metrics) and expects IAM, EC2 and out-of-region writes to be denied. It creates nothing.
+4. When it reports `operator identity OK`, use `AWS_PROFILE=tracelens-operator` for `provision.sh` and the teardown commands, and stop signing in as root for routine work. Root access is not removed; keep it, with MFA, for account-level tasks.
 
 ## 1. Provision (idempotent; reuses existing `tracelens-*` resources)
 
@@ -158,12 +201,12 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
 
 `MAINTENANCE` in the log means the `.maintenance` flag was present; `TRANSIENT` means a failure cleared within the 60 s re-check. Scenario tests: `tests/deploy/test_healthwatch.sh` (14 scenarios, stubbed Docker/curl/openssl).
 
-**Monitoring:** the Lightsail console's instance metrics (CPU, burst capacity, network, status checks) are included in the plan. Optional email alarms need a verified email contact method (`aws lightsail create-contact-method`) and `aws lightsail put-alarm`; they're not created by default because they need your email address.
+**Monitoring:** nothing currently notifies a person. The watchdog's `DEGRADED`, `ESCALATE` and `CERT` lines go only to the instance's journal, and no Lightsail alarm or contact method exists. The Lightsail console's instance metrics (CPU, burst capacity, network, status checks) are included in the plan. Optional email alarms need a verified email contact method (`aws lightsail create-contact-method`) and `aws lightsail put-alarm`; they're not created by default because they need your email address.
 
 ## Teardown (stops all charges)
 
 ```bash
-export AWS_PROFILE=tracelens PATH="$PATH:$HOME/aws-cli"   # after `aws login --profile tracelens`
+export AWS_PROFILE=tracelens-operator PATH="$PATH:$HOME/aws-cli"   # after `aws login --profile tracelens-operator`
 aws lightsail delete-instance     --region ap-southeast-2 --instance-name tracelens-1
 aws lightsail release-static-ip   --region ap-southeast-2 --static-ip-name tracelens-ip   # unattached static IPs are not free
 aws lightsail delete-key-pair     --region ap-southeast-2 --key-pair-name tracelens-admin

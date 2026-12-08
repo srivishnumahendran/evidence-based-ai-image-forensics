@@ -385,3 +385,15 @@ The new instance had no burst credit during the tests, so these latencies reflec
 
 During the deliberate `docker compose restart`, the 5-minute cron watchdog ran while the containers were being recreated, saw them missing, and logged `RECOVER restarting caddy (proxy container missing)` (2 restarts recorded in the 6 h budget). It did not cause an outage beyond the manual restart itself, and the next run logged `OK … cert_hours_left=158`. Fix (not an image input; installed on the instance): a container must still be down after a 60 s re-check before it is restarted, and a `.maintenance` flag pauses restarts; `ship-image.sh` and `verify_public.sh` set the flag around their own Compose operations. Two scenario tests were added (14/14 pass).
 
+
+## Release closeout checks (2026-12-07 06:50 UTC, from the admin Mac)
+
+| Check | Result |
+|---|---|
+| `curl -v https://16.178.65.23/api/ready` (macOS system trust) | `subjectAltName: host "16.178.65.23" matched cert's IP address`; issuer `C=US; O=Let's Encrypt; CN=YE1`; expire date `Dec 13 21:21:51 2026 GMT`; HTTP 200, `ssl_verify_result` 0 |
+| Python `ssl.create_default_context(cafile=certifi.where())` (CERT_REQUIRED + IP match) | TLS 1.3; SAN `IP Address:16.178.65.23`; notBefore Dec 7 05:21:52, notAfter Dec 13 21:21:51 2026 GMT; serial `06601630686A70D9FBF5128A3911EC92A5EF` |
+| `/api/health` | 200: `status ok`, `version 1.1.0`, `device cpu`, `readiness ready`, limits 20 MB / 20 MP / 2 pending / 20 per min |
+| `/api/ready` | 200: `ready true` |
+| Caddy certificate metadata (ARI) | Suggested window 2026-12-10 12:15:42–15:26:31 UTC; selected 2026-12-10 14:03:03 UTC. **Production renewal not yet observed** |
+| Alert delivery | Watchdog output goes to the journal only; no `sendmail`/`msmtp` on the host, and no Lightsail alarms or contact methods exist. **No person is notified** |
+| IAM | No IAM users before this step, only service-linked roles, no Identity Center, no Organization, root MFA **not** enabled, no access keys. Created `tracelens-operator` (no password, no keys) + `TraceLensLightsailOperator`. Access Analyzer `validate-policy`: no findings. Policy simulator: Sydney deploy/operate/teardown actions and `aws login` sign-in actions allowed; IAM, EC2, ECR, RDS, Lightsail DB/LB/bucket/snapshot, `GetInstanceAccessDetails` and writes in us-east-1 implicitly denied. **Sign-in validation as the operator: NOT RUN** (needs the owner to enable console access and MFA) |
