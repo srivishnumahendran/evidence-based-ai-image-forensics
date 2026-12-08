@@ -51,6 +51,8 @@ curl -vsS -o /dev/null https://16.178.65.23/api/ready 2>&1 | grep -E 'expire dat
 ssh -i ~/.ssh/tracelens-lightsail ubuntu@16.178.65.23 'journalctl -t tracelens-healthwatch -n 1 -o cat; cd /opt/tracelens && docker compose logs caddy --since 120h --no-log-prefix | grep -v http.log.access | grep -iE "renew|obtain|error|fail" | tail -8'
 ```
 
+The first command needs no AWS or SSH access and is enough to tell whether the certificate renewed. The second needs SSH, which only allows the admin IP recorded at provisioning. If your home IP has changed (as it had on 2026-12-08), use the Lightsail console's browser SSH, or sign in (`aws login --profile tracelens-operator`) and re-run `AWS_PROFILE=tracelens-operator bash deploy/lightsail/provision.sh --apply`, which reuses the existing resources (creating nothing new when they all exist) and re-applies the firewall rules with your current IP; run it without `--apply` first to see the plan.
+
 **Renewed** = `expire date` is later than `Dec 13 21:21:51 2026 GMT`, `subjectAltName` still matches `16.178.65.23`, and the Caddy log shows `certificate renewed successfully`. Record the new serial and dates in docs/EVIDENCE.md. Until then, describe renewal as tested on Pebble only.
 
 **If fewer than 48 hours remain (after 2026-12-11 21:21 UTC = 12 December 08:21 AEDT) and the certificate has not renewed:**
