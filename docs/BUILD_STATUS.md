@@ -65,6 +65,22 @@ US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** at 1.52 AUD/USD, plus ≈ A$0
 5. Production certificate renewal is unobserved (expiry 2026-12-13 21:21:51 UTC; 115 h left on 2026-12-09 01:30 UTC). The heartbeat now emails on a certificate under 48 h; the external GitHub probe is still pending.
 6. No licence has been chosen, and the ownership of the research code and checkpoints is unconfirmed ([LICENSING.md](LICENSING.md)).
 
+## Release blockers vs follow-up (2026-12-09)
+
+Merging PR #1 doesn't newly publish anything: the repository is public, and the checkpoints have been on `main` since before v1.1. "Blocker" here means something that must be settled before v1.1 is announced as a finished public portfolio release.
+
+**Release blockers**
+1. **Production certificate renewal observed.** Check on 11 Dec, before expiry at 2026-12-13 21:21 UTC (RUNBOOK "Certificate renewal: production follow-up"); otherwise the README's live-demo link breaks.
+2. **Ownership and permission** to present the team project's code and checkpoints as this portfolio, and how to credit the team (LICENSING.md decisions 1 and 3).
+3. **Dataset provenance and licence obligations** for the publicly distributed checkpoints: which upstream each ClearML version came from, and the required attribution and licence notices. Upstream tags found: Tiny-GenImage copy CC BY-NC-SA 4.0; X-AIGD CC BY 4.0 (LICENSING.md decisions 2 and 5).
+
+**Follow-up (not release-blocking)**
+- Licence choice per layer (LICENSING.md decision 4); until then the default "all rights reserved" applies.
+- Robustness evaluation: dataset access plus 6 steps (RESEARCH_AUDIT.md). Pending.
+- External GitHub uptime probe: activate and test after the merge (RUNBOOK "Alerting").
+- Root MFA confirmation (security hygiene; urgent but independent of the release).
+- IPv6 certificate coverage, sustained-capacity measurement, the single instance (Known issues).
+
 ## Owner actions
 
 1. **11 Dec 2026:** run the renewal check (RUNBOOK "Certificate renewal: production follow-up"). If fewer than 48 h remain without renewal, follow its 5 steps; don't force issuance repeatedly.

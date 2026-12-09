@@ -28,11 +28,20 @@ Metric-family caution (kept from `docs/REPORT_RESULTS.md`): training summaries r
 
 ## Remaining work for the planned robustness evaluation (status: **pending**)
 
-No training is needed. This is inference on existing checkpoints, which a CPU can run for the 7,000-image Tiny-GenImage validation set, so it needs no paid compute.
+No training is needed. It's inference with the existing checkpoints, so it can run on the Mac CPU at no cost.
 
-1. **Data access:** neither dataset is on this Mac. They load through ClearML dataset IDs (`fa50f8f5…`, `e89e43f6…`) and need the project's ClearML credentials, or a local copy via `resolve_dataset_root(local_dir=…)`. Confirm the datasets' terms allow this use (see [LICENSING.md](LICENSING.md)).
-2. **Protocol, fixed before looking at results:** the transformations and strengths (e.g. JPEG quality 95/75/50, downscale 0.5×/0.25×, centre crop, Gaussian blur σ 1/2, noise), applied to the same Stage 1 evaluation split. Report AUROC, accuracy at the **unchanged** 0.514108 threshold, and per-generator fake-detection rate, separately for seen and held-out generators.
-3. **Stage 2:** report how pointing accuracy and spatial AP change on X-AIGD under the same transformations, using the existing thresholds. State that the validation split was used for selection.
-4. **Write-up:** add the results to `docs/REPORT_RESULTS.md` with the script, seeds and output files, and update the README limits. Thresholds stay as deployed unless a separate, explicitly approved change is made.
+**Dataset access requirements**
+- ClearML: this Mac has no `~/clearml.conf`. The research environment pins `clearml==2.1.12` (`requirements.txt`). Running `evaluate_*.py --dataset-id …` needs the project workspace's ClearML credentials. Alternatively, `--dataset-local-dir` takes a local copy of the original parquet shards (`data/README.md`).
+- Exact versions: Tiny-GenImage v1.0 `fa50f8f521e84d869134e01276c31843` (7,000 official validation records; holdout generators Midjourney and Wukong) and X-AIGD-Labeled v1.0 `e89e43f6109e4020aac0952af699531b` (138 internal-validation, 2,419 test).
+- Terms: confirm the dataset licences permit this use (see LICENSING.md; Tiny-GenImage may be non-commercial).
+- Environment: run natively with `requirements.txt` (`datasets`/`pyarrow` are deliberately absent from the deployed image). Never in or against the production server.
+
+**Steps**
+1. **Reproduce the clean baseline first.** Run `python -m src.evaluation.evaluate_detector --checkpoint checkpoints/deit_tiny_detector.pt --dataset-id fa50f8f5…` (or `--dataset-local-dir`) and confirm AUROC 0.9458, accuracy 0.8766 and held-out AUROC 0.8740 from `outputs/stage1_evaluation/deit_tiny/final_evaluation.json`. A mismatch means the data or environment differs; stop there.
+2. **Fix the protocol before seeing results.** Commit the transformations and strengths (for example JPEG quality 95/75/50, downscale 0.5×/0.25× then back up, centre crop 80 %, Gaussian blur σ 1/2, Gaussian noise σ 0.02), the seed, and the metrics: AUROC, accuracy and fake-detection rate at the unchanged threshold 0.514108, split into seen and held-out generators.
+3. **Add a perturbation option.** `evaluate_detector.py` and `evaluate_evidence.py` have none today. Add a deterministic `--perturbation` argument applied to the PIL image before normalisation, with unit tests showing that output is byte-identical when it isn't used.
+4. **Run Stage 1** for each transformation; write to a new `outputs/robustness/stage1/<transform>/` directory, never over existing outputs.
+5. **Run Stage 2** (`evaluate_evidence.py`, `checkpoints/deit_region_calibrated.pt`, existing category and localisation thresholds) on the 138-image internal split, noting it was used for selection. Optionally use the 2,419-image test split, noting it was inspected during development.
+6. **Write up** in `docs/REPORT_RESULTS.md` (commands, seeds, output paths, caveats) and update the README limits. No threshold or deployed model changes without separate approval.
 
 This hands-on task is also listed as pending in [LEARNING_BACKLOG.md](LEARNING_BACKLOG.md). Deploying the existing checkpoints did not complete it.
