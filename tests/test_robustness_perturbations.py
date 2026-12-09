@@ -208,6 +208,7 @@ def test_original_image_is_not_modified(spec):
 @pytest.fixture
 def tiny_dataset_module():
     pytest.importorskip("sklearn")
+    pytest.importorskip("datasets")  # research loader dependency; absent from the CI image
     from src.datasets import tiny_genimage
 
     return tiny_genimage
@@ -260,6 +261,7 @@ def test_batching_and_workers_do_not_change_noisy_inputs(tiny_dataset_module):
 @pytest.fixture
 def evaluator():
     pytest.importorskip("sklearn")
+    pytest.importorskip("datasets")  # research loader dependency; absent from the CI image
     from src.evaluation import evaluate_detector
 
     return evaluate_detector
