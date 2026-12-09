@@ -1,0 +1,115 @@
+{
+  "split_function": "src.datasets.xaigd.split_labeled_train(val_fraction=0.15, seed=42)",
+  "split_method": "uid_group_shuffle_balanced",
+  "counts": {
+    "labeled_train": 918,
+    "train": 780,
+    "val": 138,
+    "test": 2419
+  },
+  "expected_counts": {
+    "labeled_train": 918,
+    "train": 780,
+    "val": 138,
+    "test": 2419
+  },
+  "counts_match": true,
+  "category_order": [
+    "low-level-edge_shape",
+    "low-level-texture",
+    "low-level-color",
+    "low-level-symbol",
+    "high-level-semantics",
+    "cognitive-level-commonsense",
+    "cognitive-level-physics"
+  ],
+  "train_positive_counts": [
+    593,
+    234,
+    43,
+    166,
+    387,
+    76,
+    51
+  ],
+  "val_positive_counts": [
+    91,
+    43,
+    7,
+    32,
+    67,
+    13,
+    9
+  ],
+  "expected_val_positive_counts": [
+    91,
+    43,
+    7,
+    32,
+    67,
+    13,
+    9
+  ],
+  "val_positive_counts_match": true,
+  "test_positive_counts": [
+    1608,
+    568,
+    126,
+    563,
+    1116,
+    291,
+    181
+  ],
+  "uid_overlap": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  },
+  "uid_duplicates": {
+    "train": {
+      "images_with_shared_uid": 381,
+      "unique_uids": 482
+    },
+    "val": {
+      "images_with_shared_uid": 68,
+      "unique_uids": 86
+    },
+    "test": {
+      "images_with_shared_uid": 1229,
+      "unique_uids": 1290
+    }
+  },
+  "uid_digests": {
+    "train": "776b8ac0630b38dcbab34c1f45483f1d6f1445c381fee4a4d9a91f3c9e925e38",
+    "val": "8bc7c7b96f262e602936dcf838f0e0754668bdddbed74f82e7e248a3dbc68b5c",
+    "test": "9040cf05d92c612882e47b9219ee5bd8711a5e69f62200ddbefd50f928ebf51e"
+  },
+  "generators": {
+    "val": {
+      "Lumina_Next-raw": 21,
+      "PA_alpha-raw": 29,
+      "SD_1.4-raw": 27,
+      "SD_1.5_realistic_vision-raw": 27,
+      "SD_3-raw": 34
+    },
+    "test": {
+      "FLUX.1_dev-iPhonePhoto-raw": 194,
+      "FLUX.1_dev-raw": 198,
+      "HYDiT_1.2-raw": 181,
+      "Infinity-raw": 198,
+      "Lumina_Next-raw": 173,
+      "PA_alpha-raw": 193,
+      "SDXL_1.0-raw": 144,
+      "SDXL_realism_engine-raw": 190,
+      "SD_1.4-raw": 161,
+      "SD_1.5_realistic_vision-raw": 199,
+      "SD_3-raw": 194,
+      "SD_3.5L-iPhonePhoto-raw": 194,
+      "SD_3.5L-raw": 200
+    }
+  },
+  "images_without_any_category": {
+    "val": 13,
+    "test": 247
+  }
+}

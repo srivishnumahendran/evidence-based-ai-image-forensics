@@ -1,0 +1,595 @@
+{
+  "split": "test",
+  "samples": 2419,
+  "unique_uids": 1290,
+  "uids_sha256": "9040cf05d92c612882e47b9219ee5bd8711a5e69f62200ddbefd50f928ebf51e",
+  "split_info": null,
+  "checkpoint": "checkpoints/deit_region_calibrated.pt",
+  "dataset_id": "e89e43f6109e4020aac0952af699531b",
+  "dataset_root": "~/tracelens-eval/data/xaigd_8f012bc35e4f",
+  "artifact_thresholds": [
+    0.5299999999999999,
+    0.15999999999999998,
+    0.5299999999999999,
+    0.82,
+    0.13,
+    0.57,
+    0.19999999999999996
+  ],
+  "localization_threshold": 0.14,
+  "artifact_metrics": {
+    "thresholds": [
+      0.5299999999999999,
+      0.15999999999999998,
+      0.5299999999999999,
+      0.82,
+      0.13,
+      0.57,
+      0.19999999999999996
+    ],
+    "macro_precision": 0.3580790448116348,
+    "macro_recall": 0.5472954899909623,
+    "macro_f1": 0.3820285371249475,
+    "micro_precision": 0.42386205147711425,
+    "micro_recall": 0.7507298450482821,
+    "micro_f1": 0.5418152350081037,
+    "weighted_precision": 0.5233835537079721,
+    "weighted_recall": 0.7507298450482821,
+    "weighted_f1": 0.573034882163372,
+    "exact_match_accuracy": 0.0413393964448119,
+    "hamming_loss": 0.3339042107128093,
+    "per_class_precision": [
+      0.7454931071049841,
+      0.25575698187163154,
+      0.09045226130653267,
+      0.6923076923076923,
+      0.4671470962272149,
+      0.1625,
+      0.09289617486338798
+    ],
+    "per_class_recall": [
+      0.8743781094527363,
+      0.9190140845070423,
+      0.14285714285714285,
+      0.3037300177619893,
+      0.9874551971326165,
+      0.13402061855670103,
+      0.4696132596685083
+    ],
+    "per_class_f1": [
+      0.8048082427017744,
+      0.4001533154465312,
+      0.11076923076923077,
+      0.4222222222222222,
+      0.6342446043165467,
+      0.14689265536723164,
+      0.1551094890510949
+    ],
+    "per_class_support": [
+      1608,
+      568,
+      126,
+      563,
+      1116,
+      291,
+      181
+    ],
+    "map_macro": 0.37529065704342196,
+    "map_micro": 0.6002874504296778,
+    "map_weighted": 0.5745914173514238
+  },
+  "localization_metrics": {
+    "threshold": 0.14,
+    "mean_iou": 0.1574695902191883,
+    "mean_pixel_precision": 0.27012551309391936,
+    "mean_pixel_recall": 0.331551929736397,
+    "mean_pixel_f1": 0.23145913520226094,
+    "pointing_accuracy": 0.35234673253986076,
+    "evaluated_artifact_instances": 4453,
+    "per_class": [
+      {
+        "evaluated_instances": 1608,
+        "mean_iou": 0.2603442363317903,
+        "mean_pixel_f1": 0.3736360373628886,
+        "pointing_accuracy": 0.4558457711442786
+      },
+      {
+        "evaluated_instances": 568,
+        "mean_iou": 0.03931494062698723,
+        "mean_pixel_f1": 0.06767665616881197,
+        "pointing_accuracy": 0.21654929577464788
+      },
+      {
+        "evaluated_instances": 126,
+        "mean_iou": 0.013461536104706465,
+        "mean_pixel_f1": 0.022280549758834256,
+        "pointing_accuracy": 0.24603174603174602
+      },
+      {
+        "evaluated_instances": 563,
+        "mean_iou": 0.15136857181209196,
+        "mean_pixel_f1": 0.21837865030593132,
+        "pointing_accuracy": 0.3836589698046181
+      },
+      {
+        "evaluated_instances": 1116,
+        "mean_iou": 0.14647996203053507,
+        "mean_pixel_f1": 0.22365730496399117,
+        "pointing_accuracy": 0.34767025089605735
+      },
+      {
+        "evaluated_instances": 291,
+        "mean_iou": 0.031027254929115306,
+        "mean_pixel_f1": 0.050394737986226505,
+        "pointing_accuracy": 0.1958762886597938
+      },
+      {
+        "evaluated_instances": 181,
+        "mean_iou": 0.0045880588870033405,
+        "mean_pixel_f1": 0.00784248500883658,
+        "pointing_accuracy": 0.11602209944751381
+      }
+    ]
+  },
+  "per_class": [
+    {
+      "artifact": "low-level-edge_shape",
+      "display_name": "Edge / shape inconsistency",
+      "threshold": 0.5299999999999999,
+      "support": 1608,
+      "precision": 0.7454931071049841,
+      "recall": 0.8743781094527363,
+      "f1": 0.8048082427017744,
+      "evaluated_instances": 1608,
+      "mean_iou": 0.2603442363317903,
+      "mean_pixel_f1": 0.3736360373628886,
+      "pointing_accuracy": 0.4558457711442786
+    },
+    {
+      "artifact": "low-level-texture",
+      "display_name": "Texture inconsistency",
+      "threshold": 0.15999999999999998,
+      "support": 568,
+      "precision": 0.25575698187163154,
+      "recall": 0.9190140845070423,
+      "f1": 0.4001533154465312,
+      "evaluated_instances": 568,
+      "mean_iou": 0.03931494062698723,
+      "mean_pixel_f1": 0.06767665616881197,
+      "pointing_accuracy": 0.21654929577464788
+    },
+    {
+      "artifact": "low-level-color",
+      "display_name": "Colour inconsistency",
+      "threshold": 0.5299999999999999,
+      "support": 126,
+      "precision": 0.09045226130653267,
+      "recall": 0.14285714285714285,
+      "f1": 0.11076923076923077,
+      "evaluated_instances": 126,
+      "mean_iou": 0.013461536104706465,
+      "mean_pixel_f1": 0.022280549758834256,
+      "pointing_accuracy": 0.24603174603174602
+    },
+    {
+      "artifact": "low-level-symbol",
+      "display_name": "Symbol / text inconsistency",
+      "threshold": 0.82,
+      "support": 563,
+      "precision": 0.6923076923076923,
+      "recall": 0.3037300177619893,
+      "f1": 0.4222222222222222,
+      "evaluated_instances": 563,
+      "mean_iou": 0.15136857181209196,
+      "mean_pixel_f1": 0.21837865030593132,
+      "pointing_accuracy": 0.3836589698046181
+    },
+    {
+      "artifact": "high-level-semantics",
+      "display_name": "Semantic inconsistency",
+      "threshold": 0.13,
+      "support": 1116,
+      "precision": 0.4671470962272149,
+      "recall": 0.9874551971326165,
+      "f1": 0.6342446043165467,
+      "evaluated_instances": 1116,
+      "mean_iou": 0.14647996203053507,
+      "mean_pixel_f1": 0.22365730496399117,
+      "pointing_accuracy": 0.34767025089605735
+    },
+    {
+      "artifact": "cognitive-level-commonsense",
+      "display_name": "Commonsense violation",
+      "threshold": 0.57,
+      "support": 291,
+      "precision": 0.1625,
+      "recall": 0.13402061855670103,
+      "f1": 0.14689265536723164,
+      "evaluated_instances": 291,
+      "mean_iou": 0.031027254929115306,
+      "mean_pixel_f1": 0.050394737986226505,
+      "pointing_accuracy": 0.1958762886597938
+    },
+    {
+      "artifact": "cognitive-level-physics",
+      "display_name": "Physics violation",
+      "threshold": 0.19999999999999996,
+      "support": 181,
+      "precision": 0.09289617486338798,
+      "recall": 0.4696132596685083,
+      "f1": 0.1551094890510949,
+      "evaluated_instances": 181,
+      "mean_iou": 0.0045880588870033405,
+      "mean_pixel_f1": 0.00784248500883658,
+      "pointing_accuracy": 0.11602209944751381
+    }
+  ],
+  "project_metrics": {
+    "global_spatial_ap": 0.19984678707415987,
+    "present_artifact_ap_reconstructed": 0.32930031789989933,
+    "pooled_maps_reconstructed": {
+      "0.1": {
+        "threshold": 0.1,
+        "precision": 0.163954747255495,
+        "recall": 0.48504402980963696,
+        "f1": 0.2450706353403339,
+        "iou": 0.13964700817907877,
+        "predicted_fraction": 0.11327145279655594,
+        "ground_truth_fraction": 0.03828805484279579,
+        "cells": 3318868
+      },
+      "0.14": {
+        "threshold": 0.14,
+        "precision": 0.21536406390103757,
+        "recall": 0.3704642213530805,
+        "f1": 0.27238247878701966,
+        "iou": 0.1576636468677261,
+        "predicted_fraction": 0.06586221567112642,
+        "ground_truth_fraction": 0.03828805484279579,
+        "cells": 3318868
+      }
+    },
+    "artifact_metrics_at_0_5": {
+      "thresholds": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "macro_precision": 0.35786831457856666,
+      "macro_recall": 0.4568381259562461,
+      "macro_f1": 0.3992464623873417,
+      "micro_precision": 0.5079139249510938,
+      "micro_recall": 0.6413653716595553,
+      "micro_f1": 0.5668916236601826,
+      "weighted_precision": 0.5242344009132077,
+      "weighted_recall": 0.6413653716595553,
+      "weighted_f1": 0.5754403315048837,
+      "exact_match_accuracy": 0.11657709797436958,
+      "hamming_loss": 0.2577216086930845,
+      "per_class_precision": [
+        0.7408552292632664,
+        0.3253536452665941,
+        0.09049773755656108,
+        0.5144157814871017,
+        0.5236220472440944,
+        0.1524390243902439,
+        0.15789473684210525
+      ],
+      "per_class_recall": [
+        0.8942786069651741,
+        0.5264084507042254,
+        0.15873015873015872,
+        0.6021314387211367,
+        0.5958781362007168,
+        0.1718213058419244,
+        0.24861878453038674
+      ],
+      "per_class_f1": [
+        0.8103691180614258,
+        0.4021519838601211,
+        0.11527377521613832,
+        0.5548281505728314,
+        0.5574182732606874,
+        0.16155088852988692,
+        0.19313304721030042
+      ],
+      "per_class_support": [
+        1608,
+        568,
+        126,
+        563,
+        1116,
+        291,
+        181
+      ],
+      "map_macro": 0.37529065704342196,
+      "map_micro": 0.6002874504296778,
+      "map_weighted": 0.5745914173514238
+    },
+    "localization_metrics_at_0_5": {
+      "threshold": 0.5,
+      "mean_iou": 0.016781834280109872,
+      "mean_pixel_precision": 0.1105850495515496,
+      "mean_pixel_recall": 0.019159316326235305,
+      "mean_pixel_f1": 0.027489409344665365,
+      "pointing_accuracy": 0.35234673253986076,
+      "evaluated_artifact_instances": 4453,
+      "per_class": [
+        {
+          "evaluated_instances": 1608,
+          "mean_iou": 0.02442919723266615,
+          "mean_pixel_f1": 0.041685607151279024,
+          "pointing_accuracy": 0.4558457711442786
+        },
+        {
+          "evaluated_instances": 568,
+          "mean_iou": 0.00020314192849404117,
+          "mean_pixel_f1": 0.0003642544924720738,
+          "pointing_accuracy": 0.21654929577464788
+        },
+        {
+          "evaluated_instances": 126,
+          "mean_iou": 0.0,
+          "mean_pixel_f1": 0.0,
+          "pointing_accuracy": 0.24603174603174602
+        },
+        {
+          "evaluated_instances": 563,
+          "mean_iou": 0.04264411277411102,
+          "mean_pixel_f1": 0.06372867003442985,
+          "pointing_accuracy": 0.3836589698046181
+        },
+        {
+          "evaluated_instances": 1116,
+          "mean_iou": 0.009860393904886897,
+          "mean_pixel_f1": 0.016777744205733063,
+          "pointing_accuracy": 0.34767025089605735
+        },
+        {
+          "evaluated_instances": 291,
+          "mean_iou": 0.0010966982616467153,
+          "mean_pixel_f1": 0.0019580178619655613,
+          "pointing_accuracy": 0.1958762886597938
+        },
+        {
+          "evaluated_instances": 181,
+          "mean_iou": 0.0,
+          "mean_pixel_f1": 0.0,
+          "pointing_accuracy": 0.11602209944751381
+        }
+      ]
+    },
+    "per_category": [
+      {
+        "artifact": "low-level-edge_shape",
+        "threshold": 0.5299999999999999,
+        "support": 1608,
+        "predicted_positive": 1886,
+        "precision": 0.7454931071049841,
+        "recall": 0.8743781094527363,
+        "f1": 0.8048082427017744,
+        "classification_ap": 0.8449714413426246,
+        "spatial_ap": 0.3378645954954929,
+        "present_artifact_ap": 0.4173550535734358,
+        "localization_instances": 1608,
+        "mean_iou": 0.2603442363317903,
+        "mean_pixel_f1": 0.3736360373628886,
+        "pointing_accuracy": 0.4558457711442786
+      },
+      {
+        "artifact": "low-level-texture",
+        "threshold": 0.15999999999999998,
+        "support": 568,
+        "predicted_positive": 2041,
+        "precision": 0.25575698187163154,
+        "recall": 0.9190140845070423,
+        "f1": 0.4001533154465312,
+        "classification_ap": 0.3298648201828325,
+        "spatial_ap": 0.05228185705283079,
+        "present_artifact_ap": 0.20872251315071655,
+        "localization_instances": 568,
+        "mean_iou": 0.03931494062698723,
+        "mean_pixel_f1": 0.06767665616881197,
+        "pointing_accuracy": 0.21654929577464788
+      },
+      {
+        "artifact": "low-level-color",
+        "threshold": 0.5299999999999999,
+        "support": 126,
+        "predicted_positive": 199,
+        "precision": 0.09045226130653267,
+        "recall": 0.14285714285714285,
+        "f1": 0.11076923076923077,
+        "classification_ap": 0.0772228950965515,
+        "spatial_ap": 0.01009294334043173,
+        "present_artifact_ap": 0.20587074109424477,
+        "localization_instances": 126,
+        "mean_iou": 0.013461536104706465,
+        "mean_pixel_f1": 0.022280549758834256,
+        "pointing_accuracy": 0.24603174603174602
+      },
+      {
+        "artifact": "low-level-symbol",
+        "threshold": 0.82,
+        "support": 563,
+        "predicted_positive": 247,
+        "precision": 0.6923076923076923,
+        "recall": 0.3037300177619893,
+        "f1": 0.4222222222222222,
+        "classification_ap": 0.5668373749822015,
+        "spatial_ap": 0.161839241390552,
+        "present_artifact_ap": 0.3145488930920577,
+        "localization_instances": 563,
+        "mean_iou": 0.15136857181209196,
+        "mean_pixel_f1": 0.21837865030593132,
+        "pointing_accuracy": 0.3836589698046181
+      },
+      {
+        "artifact": "high-level-semantics",
+        "threshold": 0.13,
+        "support": 1116,
+        "predicted_positive": 2359,
+        "precision": 0.4671470962272149,
+        "recall": 0.9874551971326165,
+        "f1": 0.6342446043165467,
+        "classification_ap": 0.5588919294814412,
+        "spatial_ap": 0.14943796564881104,
+        "present_artifact_ap": 0.2770583910946269,
+        "localization_instances": 1116,
+        "mean_iou": 0.14647996203053507,
+        "mean_pixel_f1": 0.22365730496399117,
+        "pointing_accuracy": 0.34767025089605735
+      },
+      {
+        "artifact": "cognitive-level-commonsense",
+        "threshold": 0.57,
+        "support": 291,
+        "predicted_positive": 240,
+        "precision": 0.1625,
+        "recall": 0.13402061855670103,
+        "f1": 0.14689265536723164,
+        "classification_ap": 0.1352892246105027,
+        "spatial_ap": 0.022920189526638157,
+        "present_artifact_ap": 0.16212276779895474,
+        "localization_instances": 291,
+        "mean_iou": 0.031027254929115306,
+        "mean_pixel_f1": 0.050394737986226505,
+        "pointing_accuracy": 0.1958762886597938
+      },
+      {
+        "artifact": "cognitive-level-physics",
+        "threshold": 0.19999999999999996,
+        "support": 181,
+        "predicted_positive": 915,
+        "precision": 0.09289617486338798,
+        "recall": 0.4696132596685083,
+        "f1": 0.1551094890510949,
+        "classification_ap": 0.11395691360779939,
+        "spatial_ap": 0.008839497042843715,
+        "present_artifact_ap": 0.12254941833421085,
+        "localization_instances": 181,
+        "mean_iou": 0.0045880588870033405,
+        "mean_pixel_f1": 0.00784248500883658,
+        "pointing_accuracy": 0.11602209944751381
+      }
+    ],
+    "per_category_at_0_5": [
+      {
+        "artifact": "low-level-edge_shape",
+        "threshold": 0.5,
+        "support": 1608,
+        "predicted_positive": 1941,
+        "precision": 0.7408552292632664,
+        "recall": 0.8942786069651741,
+        "f1": 0.8103691180614258,
+        "classification_ap": 0.8449714413426246,
+        "spatial_ap": 0.3378645954954929,
+        "present_artifact_ap": 0.4173550535734358,
+        "localization_instances": 1608,
+        "mean_iou": 0.02442919723266615,
+        "mean_pixel_f1": 0.041685607151279024,
+        "pointing_accuracy": 0.4558457711442786
+      },
+      {
+        "artifact": "low-level-texture",
+        "threshold": 0.5,
+        "support": 568,
+        "predicted_positive": 919,
+        "precision": 0.3253536452665941,
+        "recall": 0.5264084507042254,
+        "f1": 0.4021519838601211,
+        "classification_ap": 0.3298648201828325,
+        "spatial_ap": 0.05228185705283079,
+        "present_artifact_ap": 0.20872251315071655,
+        "localization_instances": 568,
+        "mean_iou": 0.00020314192849404117,
+        "mean_pixel_f1": 0.0003642544924720738,
+        "pointing_accuracy": 0.21654929577464788
+      },
+      {
+        "artifact": "low-level-color",
+        "threshold": 0.5,
+        "support": 126,
+        "predicted_positive": 221,
+        "precision": 0.09049773755656108,
+        "recall": 0.15873015873015872,
+        "f1": 0.11527377521613832,
+        "classification_ap": 0.0772228950965515,
+        "spatial_ap": 0.01009294334043173,
+        "present_artifact_ap": 0.20587074109424477,
+        "localization_instances": 126,
+        "mean_iou": 0.0,
+        "mean_pixel_f1": 0.0,
+        "pointing_accuracy": 0.24603174603174602
+      },
+      {
+        "artifact": "low-level-symbol",
+        "threshold": 0.5,
+        "support": 563,
+        "predicted_positive": 659,
+        "precision": 0.5144157814871017,
+        "recall": 0.6021314387211367,
+        "f1": 0.5548281505728314,
+        "classification_ap": 0.5668373749822015,
+        "spatial_ap": 0.161839241390552,
+        "present_artifact_ap": 0.3145488930920577,
+        "localization_instances": 563,
+        "mean_iou": 0.04264411277411102,
+        "mean_pixel_f1": 0.06372867003442985,
+        "pointing_accuracy": 0.3836589698046181
+      },
+      {
+        "artifact": "high-level-semantics",
+        "threshold": 0.5,
+        "support": 1116,
+        "predicted_positive": 1270,
+        "precision": 0.5236220472440944,
+        "recall": 0.5958781362007168,
+        "f1": 0.5574182732606874,
+        "classification_ap": 0.5588919294814412,
+        "spatial_ap": 0.14943796564881104,
+        "present_artifact_ap": 0.2770583910946269,
+        "localization_instances": 1116,
+        "mean_iou": 0.009860393904886897,
+        "mean_pixel_f1": 0.016777744205733063,
+        "pointing_accuracy": 0.34767025089605735
+      },
+      {
+        "artifact": "cognitive-level-commonsense",
+        "threshold": 0.5,
+        "support": 291,
+        "predicted_positive": 328,
+        "precision": 0.1524390243902439,
+        "recall": 0.1718213058419244,
+        "f1": 0.16155088852988692,
+        "classification_ap": 0.1352892246105027,
+        "spatial_ap": 0.022920189526638157,
+        "present_artifact_ap": 0.16212276779895474,
+        "localization_instances": 291,
+        "mean_iou": 0.0010966982616467153,
+        "mean_pixel_f1": 0.0019580178619655613,
+        "pointing_accuracy": 0.1958762886597938
+      },
+      {
+        "artifact": "cognitive-level-physics",
+        "threshold": 0.5,
+        "support": 181,
+        "predicted_positive": 285,
+        "precision": 0.15789473684210525,
+        "recall": 0.24861878453038674,
+        "f1": 0.19313304721030042,
+        "classification_ap": 0.11395691360779939,
+        "spatial_ap": 0.008839497042843715,
+        "present_artifact_ap": 0.12254941833421085,
+        "localization_instances": 181,
+        "mean_iou": 0.0,
+        "mean_pixel_f1": 0.0,
+        "pointing_accuracy": 0.11602209944751381
+      }
+    ]
+  }
+}

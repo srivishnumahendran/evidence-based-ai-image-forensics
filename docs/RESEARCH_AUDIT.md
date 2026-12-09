@@ -26,7 +26,7 @@ Metric-family caution (kept from `docs/REPORT_RESULTS.md`): training summaries r
 - Calibrated probabilities. Scores are model outputs compared with a threshold.
 - Stage 2 performance on an untouched test set. X-AIGD test data was inspected during development (handover guide).
 
-## Remaining work for the planned robustness evaluation (status: Stage 1 **done** 2026-12-09, steps 1–4 and the Stage 1 part of step 6; Stage 2 **pending**)
+## Remaining work for the planned robustness evaluation (status: Stage 1 **done** 2026-12-09, steps 1–4 and the Stage 1 part of step 6; Stage 2 clean evaluation **done**; Stage 2 robustness **pending**)
 
 No training is needed. It's inference with the existing checkpoints, so it can run on the Mac CPU at no cost.
 
@@ -51,7 +51,7 @@ No training is needed. It's inference with the existing checkpoints, so it can r
      --hf-cache-dir ~/tracelens-eval/hf-datasets-cache --batch-size 64 --num-workers 4 \
      --seed 42 --perturbation <spec> --results-dir outputs/robustness/stage1/<condition_id>
    ```
-5. ⏳ **Pending. Run Stage 2** (`evaluate_evidence.py`, `checkpoints/deit_region_calibrated.pt`, existing category and localisation thresholds) on the 138-image internal split, noting it was used for selection. Optionally use the 2,419-image test split, noting it was inspected during development.
+5. **Stage 2.** ✅ **Clean evaluation done 2026-12-09** ([STAGE2_EVALUATION_PROTOCOL.md](STAGE2_EVALUATION_PROTOCOL.md), [outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md)): validation reproduced the record exactly; first test results for the deployed model (macro F1 0.382, spatial AP 0.200, pointing 0.352). ⏳ **Stage 2 robustness (perturbations) is pending.** Originally planned as: run Stage 2 (`evaluate_evidence.py`, `checkpoints/deit_region_calibrated.pt`, existing category and localisation thresholds) on the 138-image internal split, noting it was used for selection. Optionally use the 2,419-image test split, noting it was inspected during development.
 6. **Write up** (Stage 1 done 2026-12-09; Stage 2 pending) in `docs/REPORT_RESULTS.md` (commands, seeds, output paths, caveats) and update the README limits. No threshold or deployed model changes without separate approval.
 
 This hands-on task is also listed as pending in [LEARNING_BACKLOG.md](LEARNING_BACKLOG.md). Deploying the existing checkpoints did not complete it.
