@@ -56,9 +56,12 @@ def image_transform(train: bool, image_size: int = 224):
 
 
 class TinyGenImageTorchDataset(Dataset):
-    def __init__(self, hf_dataset, train: bool, image_size: int = 224):
+    def __init__(self, hf_dataset, train: bool, image_size: int = 224, perturbation=None):
         self.ds = hf_dataset
         self.transform = image_transform(train=train, image_size=image_size)
+        # Optional robustness perturbation (docs/ROBUSTNESS_PROTOCOL.md): applied to the decoded
+        # RGB image before the unchanged preprocessing. None keeps the original path.
+        self.perturbation = perturbation
 
     def __len__(self):
         return len(self.ds)
@@ -66,6 +69,8 @@ class TinyGenImageTorchDataset(Dataset):
     def __getitem__(self, index):
         sample = self.ds[index]
         image = _as_pil(sample["image"])
+        if self.perturbation is not None:
+            image = self.perturbation(image)
         return {
             "image": self.transform(image),
             "label": torch.tensor(int(sample["label"]), dtype=torch.long),
@@ -202,6 +207,7 @@ def load_official_validation_dataset(
     dataset_id: str = DEFAULT_TINY_DATASET_ID,
     local_dir: str | Path | None = None,
     cache_dir: str | Path | None = None,
+    perturbation=None,
 ):
     dataset_dict, root = load_tiny_genimage(
         dataset_id=dataset_id,
@@ -213,7 +219,10 @@ def load_official_validation_dataset(
     if max_samples is not None:
         n = min(max_samples, len(raw))
         raw = raw.select(range(n))
-    return TinyGenImageTorchDataset(raw, train=False, image_size=image_size), raw, root
+    dataset = TinyGenImageTorchDataset(
+        raw, train=False, image_size=image_size, perturbation=perturbation
+    )
+    return dataset, raw, root
 
 
 def load_official_validation_subsets(

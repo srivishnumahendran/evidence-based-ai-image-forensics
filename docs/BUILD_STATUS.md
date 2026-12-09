@@ -76,7 +76,7 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 
 **Follow-up (not release-blocking)**
 - Licence choice per layer (LICENSING.md decision 4); until then the default "all rights reserved" applies.
-- Robustness evaluation: 6 steps (RESEARCH_AUDIT.md). Step 1, the clean Stage 1 baseline, **reproduced on 2026-12-09** ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). Steps 2–6, perturbation testing and Stage 2, are pending.
+- Robustness evaluation: 6 steps (RESEARCH_AUDIT.md). Step 1, the clean Stage 1 baseline, **reproduced on 2026-12-09** ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). Steps 2–3 are done: the protocol is fixed ([ROBUSTNESS_PROTOCOL.md](ROBUSTNESS_PROTOCOL.md)) and `--perturbation` is implemented and tested. Steps 4–6 (perturbed runs, Stage 2, write-up) are pending; no perturbed inference has been run.
 - External GitHub uptime probe: activate and test after the merge (RUNBOOK "Alerting").
 - Root MFA confirmation (security hygiene; urgent but independent of the release).
 - IPv6 certificate coverage, sustained-capacity measurement, the single instance (Known issues).

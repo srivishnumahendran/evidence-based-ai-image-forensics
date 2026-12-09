@@ -26,7 +26,7 @@ Metric-family caution (kept from `docs/REPORT_RESULTS.md`): training summaries r
 - Calibrated probabilities. Scores are model outputs compared with a threshold.
 - Stage 2 performance on an untouched test set. X-AIGD test data was inspected during development (handover guide).
 
-## Remaining work for the planned robustness evaluation (status: **pending**; step 1 done)
+## Remaining work for the planned robustness evaluation (status: **pending**; steps 1–3 done, no perturbed inference run yet)
 
 No training is needed. It's inference with the existing checkpoints, so it can run on the Mac CPU at no cost.
 
@@ -36,12 +36,21 @@ No training is needed. It's inference with the existing checkpoints, so it can r
 - Terms: confirm the dataset licences permit this use (see LICENSING.md; Tiny-GenImage may be non-commercial).
 - Download warning: `scripts/verify_clearml_datasets.py` and `--dataset-id` both call `get_local_copy()`, which downloads the **whole** ClearML version. For metadata only, use `scripts/inspect_clearml_provenance.py`. Sizes and which revision matches are in `data/README.md` ("What a robustness evaluation will need to download").
 - Environment: run natively with `requirements.txt` (`datasets`/`pyarrow` are deliberately absent from the deployed image). Never in or against the production server.
+- **Evaluation environment compatibility (this Intel Mac):** torch 2.2.2 / torchvision 0.17.2, in a separate venv outside the repository (`~/tracelens-eval/venv`). PyTorch has no macOS x86_64 builds after 2.2.2. The clean baseline reproduced in this environment, so it is accepted **for evaluation on this machine only**. The project's `requirements.txt` pin (torch 2.8.0) is unchanged. Versions are listed in [ROBUSTNESS_PROTOCOL.md](ROBUSTNESS_PROTOCOL.md) §5.
 
 **Steps**
 1. ✅ **Reproduce the clean baseline first. Done 2026-12-09: reproduced.** On CPU, using the hash-verified validation shards at upstream commit `6fe1304…`, the confusion matrices are identical and the AUROCs differ by under 10⁻⁶: overall 0.9457856, accuracy 0.8765714, held-out 0.8740117. Details: [outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md). `--dataset-local-dir` now accepts a folder holding only the `validation-*` shards.
-2. **Fix the protocol before seeing results.** Commit the transformations and strengths (for example JPEG quality 95/75/50, downscale 0.5×/0.25× then back up, centre crop 80 %, Gaussian blur σ 1/2, Gaussian noise σ 0.02), the seed, and the metrics: AUROC, accuracy and fake-detection rate at the unchanged threshold 0.514108, split into seen and held-out generators.
-3. **Add a perturbation option.** `evaluate_detector.py` and `evaluate_evidence.py` have none today. Add a deterministic `--perturbation` argument applied to the PIL image before normalisation, with unit tests showing that output is byte-identical when it isn't used.
-4. **Run Stage 1** for each transformation; write to a new `outputs/robustness/stage1/<transform>/` directory, never over existing outputs.
+2. ✅ **Fix the protocol before seeing results. Done 2026-12-09:** [ROBUSTNESS_PROTOCOL.md](ROBUSTNESS_PROTOCOL.md), committed (`f46ec6b`) before any perturbed inference. It defines 15 conditions (clean control; JPEG q90/70/50; longest edge 256/128/64; blur r0.5/1/2; noise σ 0.01/0.03/0.05; brightness ×0.7/×1.3), the threshold 0.5141081809997559, seed 42, and the metrics. It's a sensitivity evaluation with no pass/fail target.
+3. ✅ **Add a perturbation option. Done 2026-12-09:** `--perturbation none|KIND:VALUE` and `--seed` in `src/evaluation/evaluate_detector.py`, implemented in `src/evaluation/perturbations.py`. Without the option the path is unchanged. The evaluator refuses to overwrite an existing result. Tests: `tests/test_robustness_perturbations.py`. A clean-control regression check (`--perturbation none` and no option) reproduced the baseline metrics exactly.
+4. **Run Stage 1** for each of the 15 conditions, each into a new `outputs/robustness/stage1/<condition_id>/` directory, never over existing outputs. Then compute the differences from the baseline as defined in the protocol. Command per condition (IDs and specs in `PROTOCOL_CONDITIONS`):
+   ```
+   HF_DATASETS_CACHE=~/tracelens-eval/hf-datasets-cache HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 \
+   ~/tracelens-eval/venv/bin/python -m src.evaluation.evaluate_detector --model deit_tiny \
+     --checkpoint checkpoints/deit_tiny_detector.pt \
+     --dataset-local-dir ~/tracelens-eval/data/tiny_genimage_6fe130484ab9 \
+     --hf-cache-dir ~/tracelens-eval/hf-datasets-cache --batch-size 64 --num-workers 4 \
+     --seed 42 --perturbation <spec> --results-dir outputs/robustness/stage1/<condition_id>
+   ```
 5. **Run Stage 2** (`evaluate_evidence.py`, `checkpoints/deit_region_calibrated.pt`, existing category and localisation thresholds) on the 138-image internal split, noting it was used for selection. Optionally use the 2,419-image test split, noting it was inspected during development.
 6. **Write up** in `docs/REPORT_RESULTS.md` (commands, seeds, output paths, caveats) and update the README limits. No threshold or deployed model changes without separate approval.
 

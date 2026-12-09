@@ -14,6 +14,7 @@ from src.datasets.tiny_genimage import (
     load_official_validation_dataset,
 )
 from src.evaluation.metrics import binary_metrics
+from src.evaluation.perturbations import parse_perturbation
 from src.models.stage1_classifiers import SUPPORTED_STAGE1_MODELS, build_stage1_model
 from src.training.train_detector import predict_binary
 from src.utils.checkpoint import load_checkpoint
@@ -29,6 +30,20 @@ def _subset_metrics(y_true, y_prob, mask, threshold):
 
 
 def main(args):
+    perturbation = (
+        parse_perturbation(args.perturbation, seed=args.seed)
+        if args.perturbation is not None
+        else None
+    )
+    output_dir = Path(args.results_dir) / args.model
+    existing = [p for p in ("final_evaluation.json", "per_generator_metrics.csv")
+                if (output_dir / p).exists()]
+    if existing:
+        raise FileExistsError(
+            f"{output_dir} already holds {existing}; refusing to overwrite an earlier run. "
+            "Choose a new --results-dir."
+        )
+
     tracker = create_tracker(
         enabled=args.clearml,
         project_name=args.clearml_project,
@@ -64,6 +79,7 @@ def main(args):
             dataset_id=dataset_id,
             local_dir=args.dataset_local_dir,
             cache_dir=args.hf_cache_dir,
+            perturbation=perturbation,
         )
         loader = DataLoader(
             ds,
@@ -131,7 +147,6 @@ def main(args):
             }
             per_generator.append(row)
 
-        output_dir = Path(args.results_dir) / args.model
         output_dir.mkdir(parents=True, exist_ok=True)
         payload = {
             "model": args.model,
@@ -144,6 +159,8 @@ def main(args):
             "splits": split_metrics,
             "per_generator": per_generator,
         }
+        if perturbation is not None:
+            payload["perturbation"] = perturbation.describe()
         json_path = save_json(output_dir / "final_evaluation.json", payload)
         csv_path = save_csv(output_dir / "per_generator_metrics.csv", per_generator)
 
@@ -183,12 +200,26 @@ def parse_args():
         default=None,
         help="Override checkpoint threshold. Default uses threshold tuned on internal validation.",
     )
+    p.add_argument(
+        "--perturbation",
+        default=None,
+        help="Robustness condition applied before preprocessing: 'none' or KIND:VALUE "
+        "(jpeg:Q, resize:L, blur:R, noise:SIGMA, brightness:F). See docs/ROBUSTNESS_PROTOCOL.md. "
+        "Omit for the original evaluation path.",
+    )
+    p.add_argument("--seed", type=int, default=42, help="Seed for the noise perturbation.")
     p.add_argument("--max-samples", type=int, default=None)
     p.add_argument("--results-dir", default="outputs/stage1_evaluation")
     p.add_argument("--clearml", action="store_true")
     p.add_argument("--clearml-project", default="Evidence-Based AI Image Forensics")
     p.add_argument("--clearml-task-name", default=None)
-    return p.parse_args()
+    args = p.parse_args()
+    if args.perturbation is not None:
+        try:
+            parse_perturbation(args.perturbation, seed=args.seed)
+        except ValueError as exc:
+            p.error(f"--perturbation: {exc}")
+    return args
 
 
 if __name__ == "__main__":
