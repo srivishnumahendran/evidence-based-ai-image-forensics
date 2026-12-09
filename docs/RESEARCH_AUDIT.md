@@ -1,6 +1,6 @@
-# TraceLens — Research artifact audit (2026-12-08)
+# TraceLens — Research artifact audit (2026-12-08, updated 2026-12-09)
 
-This audit checks which tracked files support the research claims in the README, and what the planned robustness evaluation still needs. Nothing was retrained or re-run for it. The deployed checkpoints and thresholds are unchanged.
+This audit checks which tracked files support the research claims in the README, and records the evaluations run on 2026-12-09. Nothing was retrained. Model cards: [Stage 1](MODEL_CARD_STAGE1.md), [Stage 2](MODEL_CARD_STAGE2.md). The deployed checkpoints and thresholds are unchanged.
 
 ## README claims and their evidence
 
@@ -12,7 +12,11 @@ Each value was read back from the tracked file listed (Git-tracked under `output
 | Stage 1 threshold 0.514108 | 0.5141082 | same file (`best_threshold`); also in the checkpoint | ✅ supported |
 | Separate evaluation: AUROC 0.9458, accuracy 0.8766 | 0.945786, 0.876571 | `outputs/stage1_evaluation/deit_tiny/final_evaluation.json` (`splits.overall`) | ✅ supported |
 | AUROC 0.8740 on generators withheld from training (Midjourney, Wukong) | 0.874013 | same file (`splits.unseen.auroc`); per-generator rows in `per_generator_metrics.csv` (`is_holdout=True` for Midjourney and Wukong; fake detection rate 0.560 and 0.716) | ✅ supported |
-| Stage 2 global spatial AP 0.2257, pointing accuracy 0.4046, artifact macro F1 0.4449 | 0.225716, 0.404580, 0.444938 | `outputs/stage2/region_checkpoint_comparison.json` (`Region model - best spatial AP`); spatial AP also in `outputs/stage2/deit_region_full/summary.json` | ✅ supported, **with the README's caveat**: the 138-image internal split was also used for checkpoint and threshold selection, so these are optimistic |
+| Stage 2 validation: global spatial AP 0.226, pointing accuracy 0.405, macro F1 0.445 at a fixed 0.5 threshold | 0.225716, 0.404580, 0.444938 | `outputs/stage2/region_checkpoint_comparison.json` (`Region model - best spatial AP`); spatial AP also in `outputs/stage2/deit_region_full/summary.json`; re-measured exactly in `outputs/stage2_clean_evaluation/val/` | ✅ supported and reproduced 2026-12-09, **with the caveat** that the 138-image split selected the checkpoint and thresholds, so these are optimistic |
+| Stage 2 validation macro F1 0.514 at the deployed thresholds | 0.51450 | `outputs/stage2_clean_evaluation/val/final_evidence_evaluation.json`; identical to the calibration record | ✅ supported (same caveat). A different operating point from the 0.445 above |
+| Stage 2 test: macro F1 0.382, spatial AP 0.200, pointing 0.352; Semantics/Texture flagged on most images; Symbol/text recall 0.30 | as stated | `outputs/stage2_clean_evaluation/test/` | ✅ supported; the split was inspected during earlier development, so not blind |
+| Stage 1 clean evaluation reproduced; perturbation sensitivity | as stated | `outputs/baseline_reproduction/`, `outputs/robustness/stage1/` | ✅ supported (single run, no confidence intervals) |
+| Present-artifact AP 0.3706 (REPORT_RESULTS only, not in the README) | 0.3706 recorded; 0.3666 reconstructed | `outputs/stage2/region_checkpoint_comparison.json`; `outputs/stage2_clean_evaluation/run_record.json` | ⚠️ **not reproduced**: the original definition isn't in the repository. The record is kept unchanged; not a headline metric |
 | Category and localisation thresholds | as in README | `outputs/stage2/region_threshold_calibration.json`, checkpoint | ✅ supported (same caveat) |
 | VLM is qualitative and has made unsupported claims | review notes | `outputs/vlm/step75_category_review/results.json`, `docs/REPORT_RESULTS.md` | ✅ qualitative evidence only |
 | CPU deployment reproduces the GPU predictions | drift ≤ 4.2e-7 | `outputs/vlm/step78_live_crops/summary.json` vs `tests/test_server.py`, `verify_api.py`, public verification | ✅ supported (2 images: a regression check, not an accuracy measure) |
@@ -21,12 +25,15 @@ Metric-family caution (kept from `docs/REPORT_RESULTS.md`): training summaries r
 
 ## What the evidence does **not** support
 
-- Robustness to everyday transformations: JPEG recompression, resizing, cropping, blur, noise, screenshots, social-media pipelines. **No such evaluation exists** in `outputs/`, `src/` or `scripts/`. The only matches for "blur" are VLM text descriptions.
+- Robustness to everyday transformations. Stage 1 sensitivity to synthetic JPEG, resizing, blur, noise and brightness changes was measured on 2026-12-09 and shows large failures (README, REPORT_RESULTS). Cropping, screenshots and social-media pipelines are untested, and Stage 2 was not perturbation-tested.
 - Generalisation beyond the two held-out generators, and any independent external validation (`docs/REPORT_RESULTS.md` §6 says this is still needed).
 - Calibrated probabilities. Scores are model outputs compared with a threshold.
-- Stage 2 performance on an untouched test set. X-AIGD test data was inspected during development (handover guide).
+- Stage 2 performance on an untouched test set. X-AIGD test data was inspected during development (handover guide); the 2026-12-09 test results are on that split.
+- Stage 2 regions as explanations of Stage 1 decisions: they come from a separate model.
+- Causes of the validation-to-test change in Stage 2 scores. Threshold selection on validation and generator shift are possible contributors, not established explanations.
+- Statistical significance of any difference: no confidence intervals or tests were computed.
 
-## Remaining work for the planned robustness evaluation (status: Stage 1 **done** 2026-12-09, steps 1–4 and the Stage 1 part of step 6; Stage 2 clean evaluation **done**; Stage 2 robustness **pending**)
+## Evaluation work (status 2026-12-09: Stage 1 clean reproduction and robustness **done**; Stage 2 clean evaluation **done**; Stage 2 perturbation testing and confidence intervals **not performed — outside this release's agreed evaluation scope**)
 
 No training is needed. It's inference with the existing checkpoints, so it can run on the Mac CPU at no cost.
 
@@ -51,7 +58,7 @@ No training is needed. It's inference with the existing checkpoints, so it can r
      --hf-cache-dir ~/tracelens-eval/hf-datasets-cache --batch-size 64 --num-workers 4 \
      --seed 42 --perturbation <spec> --results-dir outputs/robustness/stage1/<condition_id>
    ```
-5. **Stage 2.** ✅ **Clean evaluation done 2026-12-09** ([STAGE2_EVALUATION_PROTOCOL.md](STAGE2_EVALUATION_PROTOCOL.md), [outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md)): validation reproduced the record exactly; first test results for the deployed model (macro F1 0.382, spatial AP 0.200, pointing 0.352). ⏳ **Stage 2 robustness (perturbations) is pending.** Originally planned as: run Stage 2 (`evaluate_evidence.py`, `checkpoints/deit_region_calibrated.pt`, existing category and localisation thresholds) on the 138-image internal split, noting it was used for selection. Optionally use the 2,419-image test split, noting it was inspected during development.
-6. **Write up** (Stage 1 done 2026-12-09; Stage 2 pending) in `docs/REPORT_RESULTS.md` (commands, seeds, output paths, caveats) and update the README limits. No threshold or deployed model changes without separate approval.
+5. **Stage 2.** ✅ **Clean evaluation done 2026-12-09** ([STAGE2_EVALUATION_PROTOCOL.md](STAGE2_EVALUATION_PROTOCOL.md), [outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md)): validation reproduced the record exactly; first test results for the deployed model (macro F1 0.382, spatial AP 0.200, pointing 0.352). **Stage 2 perturbation testing was not performed** and is outside this release's agreed evaluation scope. Originally planned as: run Stage 2 (`evaluate_evidence.py`, `checkpoints/deit_region_calibrated.pt`, existing category and localisation thresholds) on the 138-image internal split, noting it was used for selection. Optionally use the 2,419-image test split, noting it was inspected during development.
+6. ✅ **Write up** (Stage 1 and the Stage 2 clean evaluation done 2026-12-09) in `docs/REPORT_RESULTS.md` (commands, seeds, output paths, caveats) and update the README limits. No threshold or deployed model changes without separate approval.
 
-This hands-on task is also listed as pending in [LEARNING_BACKLOG.md](LEARNING_BACKLOG.md). Deploying the existing checkpoints did not complete it.
+Retraining was never part of this release. Further research, such as Stage 2 perturbation testing, confidence intervals or retraining, is outside the release scope (see [LEARNING_BACKLOG.md](LEARNING_BACKLOG.md)).

@@ -52,9 +52,9 @@ US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** at 1.52 AUD/USD, plus ≈ A$0
 | Expiry/health alerts reaching a person | ✅ **Heartbeat active and tested (2026-12-09).** Watchdog → free Healthchecks.io check (period 5 min, grace 10 min, email). Real success ping accepted; a deliberate failure signal produced a "down" email that the owner **confirmed receiving at 12:27 AEDT**, and a down state on the dashboard; scheduled success pings resumed at 01:30 UTC. ⏳ The independent external GitHub probe (`uptime.yml`) is **pending**: not active until on `main`, and not yet tested |
 | Scoped non-root AWS identity | ✅ `tracelens-operator` validated by a real sign-in on 2026-12-08 (`validate-operator.sh`: 9 passed, 0 failed); all AWS work now uses `--profile tracelens-operator`. Root MFA: owner to confirm |
 | SSH from the admin Mac | ✅ Restored 2026-12-08: port 22 rule changed from the old home IP `49.195.16.189/32` to `49.195.64.62/32` (plus Lightsail browser SSH); 80/443 unchanged; site stayed up |
-| Licensing | ❌ Not chosen; ownership unconfirmed. See [LICENSING.md](LICENSING.md) |
+| Licensing | ❌ No licence chosen; ownership under the UTS 32040 terms unconfirmed. Upstream licence statements verified at the matched revisions and attribution added ([ATTRIBUTION.md](../ATTRIBUTION.md)) on 2026-12-09; open questions in [LICENSING.md](LICENSING.md) part C |
 | Watchdog | Safeguards unchanged. The 2 restarts recorded by the test race were left to expire from the 6 h budget (not reset) |
-| Training / robustness experiment | ⏳ **Pending.** This release deploys existing checkpoints only. Audit of what supports the README claims and what the robustness evaluation needs: [RESEARCH_AUDIT.md](RESEARCH_AUDIT.md) |
+| Evaluation | ✅ Stage 1 clean evaluation reproduced; Stage 1 perturbation sensitivity measured; Stage 2 clean validation (reproduced) and test evaluation complete (2026-12-09). Stage 2 perturbation testing and confidence intervals **not performed — outside this release's scope**. No retraining in this release. Model cards: [Stage 1](MODEL_CARD_STAGE1.md), [Stage 2](MODEL_CARD_STAGE2.md); audit: [RESEARCH_AUDIT.md](RESEARCH_AUDIT.md) |
 
 ## Known issues and limits
 
@@ -64,6 +64,7 @@ US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** at 1.52 AUD/USD, plus ≈ A$0
 4. Cloud latency (warm median 2.0–2.3 s per analysis) was measured with almost no CPU burst credit on a new instance. Sustained throughput has **not** been measured; a single worker processes one analysis at a time.
 5. Production certificate renewal is unobserved (expiry 2026-12-13 21:21:51 UTC; 115 h left on 2026-12-09 01:30 UTC). The heartbeat now emails on a certificate under 48 h; the external GitHub probe is still pending.
 6. No licence has been chosen, and the ownership of the research code and checkpoints is unconfirmed ([LICENSING.md](LICENSING.md)).
+7. The UI still has wording that the 2026-12-09 results contradict (e.g. "AI probability", "calibrated threshold", "Authentic"); the corrections are listed for a separate change and are not implemented in this documentation release.
 
 ## Release blockers vs follow-up (2026-12-09)
 
@@ -71,12 +72,12 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 
 **Release blockers**
 1. **Production certificate renewal observed.** Check on 11 Dec, before expiry at 2026-12-13 21:21 UTC (RUNBOOK "Certificate renewal: production follow-up"); otherwise the README's live-demo link breaks.
-2. **Ownership and permission** to publish the project's code and checkpoints as this portfolio under the UTS 32040 subject terms and any partner agreement (LICENSING.md decisions 1 and 3). The owner did the work alone; legal ownership still depends on those terms.
-3. **Dataset provenance and licence obligations** for the public checkpoints and the 55 committed dataset-derived images. The owner states the sources (`TheKernel01/Tiny-GenImage`, `Coxy7/X-AIGD`); ClearML file hashes match upstream Tiny-GenImage from `6fe130484ab9` and X-AIGD from `8f012bc35e4f` (post-fix `labeled_test`), checked 2026-12-09 without downloading data. Current upstream tags: CC BY-NC-SA 4.0 and CC BY 4.0 (data/README.md, LICENSING.md decisions 2 and 5).
+2. **Ownership and permission** to publish the project's code and checkpoints as this portfolio under the UTS 32040 subject terms and any partner agreement (LICENSING.md part C, first row). The owner did the work alone; legal ownership still depends on those terms.
+3. **Dataset provenance and licence obligations** for the public checkpoints and the 55 committed dataset-derived images. The owner states the sources (`TheKernel01/Tiny-GenImage`, `Coxy7/X-AIGD`); ClearML file hashes match upstream Tiny-GenImage from `6fe130484ab9` and X-AIGD from `8f012bc35e4f` (post-fix `labeled_test`), checked 2026-12-09 without downloading data. The cards at those revisions state CC BY-NC-SA 4.0 and CC BY 4.0 (verified 2026-12-09); X-AIGD attribution for the committed images is now in ATTRIBUTION.md. Still open: NC/SA effect on the weights, generator-output terms, ImageNet terms (LICENSING.md part C).
 
 **Follow-up (not release-blocking)**
-- Licence choice per layer (LICENSING.md decision 4); until then the default "all rights reserved" applies.
-- Robustness evaluation: 6 steps (RESEARCH_AUDIT.md). Step 1, the clean Stage 1 baseline, **reproduced on 2026-12-09** ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). Steps 2–4 are done: the protocol is fixed ([ROBUSTNESS_PROTOCOL.md](ROBUSTNESS_PROTOCOL.md)), `--perturbation` is implemented, and the **Stage 1 robustness matrix ran on 2026-12-09** (15/15 conditions; [outputs/robustness/stage1/](../outputs/robustness/stage1/README.md); findings in [REPORT_RESULTS.md](REPORT_RESULTS.md)). The **Stage 2 clean evaluation** of the deployed region model also ran on 2026-12-09: validation reproduced the record exactly, and these are the first test results ([outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md)). **Stage 2 robustness is pending.** No model, threshold or protocol was changed.
+- Licence choice per layer (LICENSING.md part D); until then the default "all rights reserved" applies.
+- Evaluation record (RESEARCH_AUDIT.md), complete for this release. Step 1, the clean Stage 1 baseline, **reproduced on 2026-12-09** ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). Steps 2–4 are done: the protocol is fixed ([ROBUSTNESS_PROTOCOL.md](ROBUSTNESS_PROTOCOL.md)), `--perturbation` is implemented, and the **Stage 1 robustness matrix ran on 2026-12-09** (15/15 conditions; [outputs/robustness/stage1/](../outputs/robustness/stage1/README.md); findings in [REPORT_RESULTS.md](REPORT_RESULTS.md)). The **Stage 2 clean evaluation** of the deployed region model also ran on 2026-12-09: validation reproduced the record exactly, and these are the first test results ([outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md)). **Stage 2 perturbation testing and confidence intervals were not performed; they are outside this release's agreed scope.** No model, threshold or protocol was changed.
 - External GitHub uptime probe: activate and test after the merge (RUNBOOK "Alerting").
 - Root MFA confirmation (security hygiene; urgent but independent of the release).
 - IPv6 certificate coverage, sustained-capacity measurement, the single instance (Known issues).
@@ -87,5 +88,5 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 2. ✅ Done 2026-12-09: Healthchecks.io heartbeat set up and its failure email confirmed.
 3. Confirm root MFA is enabled.
 4. Make the licensing decisions in [LICENSING.md](LICENSING.md).
-5. Dataset access for Stage 1 is in place (hash-verified local validation shards, outside Git). The rest of the robustness evaluation is pending ([RESEARCH_AUDIT.md](RESEARCH_AUDIT.md)).
+5. ✅ Evaluations for this release are complete ([RESEARCH_AUDIT.md](RESEARCH_AUDIT.md)); further research is outside the release scope.
 6. Review PR #1 and, if happy, squash-merge it yourself with the prepared message. After the merge, test the external probe with `simulate_failure`.

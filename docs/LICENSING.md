@@ -1,78 +1,102 @@
-# TraceLens — Licensing and attribution review
+# TraceLens — Licensing and attribution record
 
-**Status (2026-12-09): no licence has been applied.** This is a review, not legal advice. The repository has no `LICENSE` file, so by default nobody else may copy, modify or redistribute it. No licence will be added until ownership is confirmed. The work was done for a university subject (UTS 32040 Industry Project), and the subject's IP terms and any partner agreement haven't been checked.
+**Status (2026-12-09): no licence has been applied.** This is a factual record, not legal advice, and it doesn't claim any use is legally cleared. The repository has no `LICENSE` file, so by default nobody else may copy, modify or redistribute its own content. Checkpoints and images already in the repository stay as they are; nothing was removed and no history was rewritten.
 
-## What is in the repository, and who it comes from
+The record has four parts:
+- A. Confirmed facts
+- B. Notices supported by that evidence
+- C. Open questions
+- D. Optional licence choices for the owner's code
 
-| Part | Where | Origin in the repository record | Ownership / permission status | Decision needed |
+No single licence is assumed to cover code, weights and data together:
+- a dataset's code licence isn't taken to cover its images;
+- a dataset's terms aren't taken to decide the terms of weights trained on it.
+
+## A. Confirmed facts
+
+### Authorship
+
+- The repository owner (GitHub `srivishnumahendran`) states that they did all of this project's work alone (2026-12-09). That covers:
+  - the research code;
+  - the training and checkpoints;
+  - the TraceLens application;
+  - the documentation.
+- Git history shows a single human author, consistent with that statement.
+- An earlier version of this record mentioned other contributors without evidence; that was withdrawn.
+- **This statement doesn't settle legal ownership** (see C).
+
+### Context
+
+- The research was a UTS 32040 Industry Project (2026), "Evidence-Based AI Image Forensics using Vision-Language Models".
+- The subject's IP terms and any partner agreement haven't been reviewed. No endorsement by UTS or anyone else is claimed.
+
+### Upstream terms
+
+Each item below was read from the upstream card or file at the recorded revision on 2026-12-09, through the Hugging Face Hub API (anonymous access). The data-state match is by file hash (see [data/README.md](../data/README.md)).
+
+| Upstream | Revisions whose data files match the project's copy | `LICENSE`/`NOTICE` file in the repository | Card statement at those revisions | Other card facts |
 |---|---|---|---|---|
-| TraceLens application code (2026-12) | `server/`, `frontend/src/`, `deploy/`, `scripts/verify_docker.sh`, `tests/e2e/`, `tests/test_server.py`, CI, README | Written for this portfolio version on branch `tracelens/dev` | Repository owner's own work, though parts wrap research code (next row) | Licence for this layer, if any |
-| Research code (2026 UTS 32040 Industry Project) | `src/`, research `scripts/`, `docs/research/` | Project "Evidence-Based AI Image Forensics using Vision-Language Models". **The owner states they did this project work alone** (2026-12-09), consistent with Git history (one author). An earlier version of this review said other people contributed; that had no evidence behind it and is withdrawn | **Unconfirmed legal ownership.** Doing the work alone doesn't by itself settle ownership: the UTS subject/IP terms and any industry-partner agreement still need checking | Confirm ownership under those terms before any licence |
-| Model checkpoints | `checkpoints/*.pt` (deployed: `deit_tiny_detector.pt`, `deit_region_calibrated.pt`) | Trained by the owner. Stage 1 was fine-tuned from timm's ImageNet-pretrained DeiT-Tiny (`deit_tiny_patch16_224.fb_in1k`), then trained on Tiny-GenImage; Stage 2 starts from Stage 1 and was trained on X-AIGD-Labeled (data/README.md) | Same as the research code, **plus** the terms of the pretrained weights and both training datasets | Whether the weights may be redistributed publicly, and under what terms |
-| Datasets | **Not in the repository.** Referenced by ClearML dataset IDs (`fa50f8f5…` Tiny-GenImage, `e89e43f6…` X-AIGD-Labeled) | Third-party datasets. **Owner statement (2026-12-09):** downloaded from `huggingface.co/datasets/TheKernel01/Tiny-GenImage` and `huggingface.co/datasets/Coxy7/X-AIGD` and uploaded to the owner's ClearML project. **ClearML file hashes match** upstream Tiny-GenImage from `6fe130484ab9` (2026-04-03) and X-AIGD from `8f012bc35e4f` (2026-03-12) (see [data/README.md](../data/README.md)) | Upstream licence statements are now recorded in data/README.md; **no legal clearance** | Find and record each dataset's source and terms |
-| Optional language model | Not in the repository; Qwen2.5-VL-3B-Instruct loaded from a local Hugging Face cache, off in the deployment | Third party | Its model-card licence applies | None while it is off and not redistributed |
-| Third-party software | npm and pip dependencies, Caddy (container image) | Third party | Their own licences (pinned in `package-lock.json`, `requirements-docker.lock.txt`) | None, beyond keeping their notices if you redistribute them |
+| Tiny-GenImage, `huggingface.co/datasets/TheKernel01/Tiny-GenImage` | `6fe130484ab9…`, `89c4fe9efd0e…` (byte-identical data; which one was downloaded is unknown) | None | `license: cc-by-nc-sa-4.0` at both (the cards differ only by `language: en`) | "Original dataset: yangsangtai/tiny-genimage (Kaggle)". The source of the "Real" images isn't stated |
+| X-AIGD, `huggingface.co/datasets/Coxy7/X-AIGD` | `8f012bc35e4f…`, `43aa1df07caa…`, `af4426646a6e…`, `92180f320305…` (byte-identical labelled files) | None | `license: cc-by-4.0` and "The dataset is released under the CC BY 4.0 license." (checked at `8f012bc35e4f` and `92180f320305`; the field is in every revision) | The card requests citation of arXiv:2601.19430 (Xiao et al., 2026). From `92180f320305`, it says the real images aren't hosted "due to third-party license restrictions" and come from SA-1B, MSCOCO, LAION-2B-en-aesthetic and CC3M. The project used only the labelled AI-generated images |
+| X-AIGD code, `github.com/Coxy7/X-AIGD` | — | Apache-2.0 (README and LICENSE) | — | Covers that repository's code only. No X-AIGD code is copied here; the project's loaders are its own (`src/datasets/xaigd.py`) |
+| DeiT-Tiny weights, `huggingface.co/timm/deit_tiny_patch16_224.fb_in1k` | Current revision `80e968688553…`; **the revision used in training isn't recorded** | None | `license: apache-2.0` | "Trained on ImageNet-1k by paper authors" |
 
-## Licence records: what exists (checked 2026-12-09)
+### What is in the repository
 
-**In the repository:** no `LICENSE`, `NOTICE`, `CITATION`, model card or data card; GitHub reports no licence. `data/README.md` records the ClearML dataset IDs and, since 2026-12-09, the provenance evidence. `frontend/package-lock.json` records an npm licence for every package (MIT 186, Apache-2.0 15, ISC 12, BSD 8, plus BlueOak-1.0.0, Python-2.0 and CC-BY-4.0 for `caniuse-lite`, which is build-time only). `requirements-docker.lock.txt` records no licences.
+| Part | Where | Origin |
+|---|---|---|
+| Application code | `server/`, `frontend/src/`, `deploy/`, tests, CI | The owner's own work. Parts wrap the research code |
+| Research code | `src/`, research `scripts/`, `docs/research/` | The owner's own work for UTS 32040 |
+| Deployed checkpoints | `checkpoints/deit_tiny_detector.pt`, `checkpoints/deit_region_calibrated.pt` (other research checkpoints are also tracked) | Trained by the owner from the DeiT-Tiny weights, on Tiny-GenImage (Stage 1) and X-AIGD (Stage 2). See [MODEL_CARD_STAGE1.md](MODEL_CARD_STAGE1.md) and [MODEL_CARD_STAGE2.md](MODEL_CARD_STAGE2.md) |
+| Dataset-derived images | 55 files under `outputs/` and 6 screenshots in `docs/screenshots/` | Derived from 16 X-AIGD `labeled_train` images. This is strongly indicated by recorded split indices, not proven per image (inventory in [data/README.md](../data/README.md)). **No Tiny-GenImage image is committed** |
+| Datasets | Not in the repository | ClearML versions `fa50f8f5…` and `e89e43f6…`. They are hash-identical to the upstream states above |
+| Third-party software | npm and pip dependencies, Caddy | Their own licences. `frontend/package-lock.json` records each npm licence; `requirements-docker.lock.txt` records none |
+| Optional VLM | Qwen2.5-VL-3B-Instruct; not in the repository, off in the deployment | Its own model licence |
 
-**Sources (owner statement, 2026-12-09):** Tiny-GenImage from `huggingface.co/datasets/TheKernel01/Tiny-GenImage`; X-AIGD from `huggingface.co/datasets/Coxy7/X-AIGD`; both uploaded to the ClearML project "Evidence-Based AI Image Forensics". **Historical data state verified by hash (2026-12-09):** the SHA-256 of every ClearML file equals the Hub's LFS SHA-256 at Tiny-GenImage commits `6fe130484ab9`/`89c4fe9efd0e` and X-AIGD commits `8f012bc35e4f` … `92180f320305` (data/README.md). The exact commit within each set, and the download date, aren't recorded. Licence evidence below is from the upstream repositories' **current state and revision history** (Hub API, 2026-12-09). These are *upstream statements, not permissions*, and **not a legal clearance**.
+## B. Notices supported by the evidence
 
-Each kind of terms is listed separately. No single licence is taken to cover the others.
+These notices were added on 2026-12-09 in [ATTRIBUTION.md](../ATTRIBUTION.md), and are linked from the README.
 
-### 1. Dataset terms (images and annotations as distributed)
+**X-AIGD (CC BY 4.0, as the card states):**
+- the creators;
+- the dataset and licence links;
+- the requested citation;
+- a list of the changes made to the committed images (resizing, cropping, overlays, collages, screenshots);
+- a no-endorsement statement.
 
-| Dataset | Upstream statement now | Statement at the hash-matched revisions | Open points |
+This is the attribution that CC BY 4.0 asks for. It doesn't by itself answer the generator-output question in C.
+
+**Tiny-GenImage (CC BY-NC-SA 4.0, as the card states):** the dataset, its named Kaggle original and its card licence, credited as the Stage 1 training data. No Tiny-GenImage image is committed, so no image notice is needed. Whether its terms apply to the weights is open (C).
+
+**DeiT/timm:** credit for the paper and the weights, with the Apache-2.0 card statement.
+
+**Project credit:**
+- the owner's sole authorship;
+- the UTS 32040 context, without any implied endorsement;
+- the pre-existing `Co-Authored-By: Claude` trailers on 8 pushed commits, which are left unchanged. Future Claude attribution is disabled in `~/.claude/settings.json`.
+
+## C. Open publication and reuse questions
+
+| Affected files | Missing fact or decision | Why it matters | Recommended next action |
 |---|---|---|---|
-| Tiny-GenImage (`TheKernel01/Tiny-GenImage`) | card `license: cc-by-nc-sa-4.0` (head `89c4fe9efd0e`) | `cc-by-nc-sa-4.0` at both matching commits (`6fe130484ab9`, `89c4fe9efd0e`). The field was added 2026-04-02 16:20 UTC (`694d6328fef1`) and was absent at the first data upload (2026-04-01), which the ClearML files do **not** match | The card credits Kaggle `yangsangtai/tiny-genimage`, whose own terms are **unchecked**. Whether the NonCommercial/ShareAlike terms extend to trained weights is **not decided here** |
-| X-AIGD (`Coxy7/X-AIGD`) | card `license: cc-by-4.0`; "The dataset is released under the CC BY 4.0 license." (head `92180f320305`) | `cc-by-4.0` at all four matching commits (and in every revision) | CC BY requires attribution (cite the ICLR 2026 paper, arXiv 2601.19430). Real images (SA-1B, MSCOCO, LAION, CC3M) aren't hosted there and aren't used by the labelled splits |
+| Whole repository, especially `src/`, `checkpoints/` | UTS 32040 subject IP terms and any industry-partner agreement | Doing the work alone doesn't by itself establish who owns it or whether it may be published and licensed | Read the subject outline and IP policy, and any partner agreement; ask the subject coordinator if they're unclear. Record the answer here |
+| `checkpoints/deit_tiny_detector.pt` (and other Tiny-GenImage-trained checkpoints) | Whether CC BY-NC-SA 4.0 (NonCommercial, ShareAlike) applies to weights trained on the data, and what the Kaggle original's terms are | It decides whether public redistribution and any commercial use of the weights carries NC/SA conditions | Read the Kaggle `yangsangtai/tiny-genimage` licence; ask the maintainers if needed; get advice if commercial use is planned. Until then, don't describe the weights as freely reusable |
+| Tiny-GenImage-trained checkpoints | Source and terms of the dataset's "Real" images (not stated on the card) | Real-image terms may restrict use of models trained on them | Ask the Tiny-GenImage or Kaggle maintainers |
+| `checkpoints/deit_region_calibrated.pt` | Whether CC BY 4.0 attribution must travel with the weights, and in what form | It decides what notice a redistributed checkpoint needs | Get advice. Meanwhile ATTRIBUTION.md credits X-AIGD for the Stage 2 model |
+| The 55 images under `outputs/` and 6 `docs/screenshots/` | Output terms of the generators that made those images (their `generator` field isn't recorded) | Some generators' terms may add conditions beyond the dataset's CC BY | Optionally recover each image's `uid`/`generator` by rebuilding the seed-42 split (needs the 1.229 GB `labeled_train`); then check those terms or ask the X-AIGD authors |
+| Both deployed checkpoints | ImageNet-1k terms behind the pretrained DeiT weights, and the timm revision used | Pretrained-weight obligations may carry into the fine-tuned weights | Read the ImageNet and DeiT terms; record the timm revision if any training log has it |
+| `checkpoints/*.pt` (already public on GitHub) | Owner's decision on whether to keep redistributing the weights, and under what terms | The repository is already public; history won't be rewritten, so the decision only affects future commits and releases | Decide after the rows above. Any removal applies only going forward |
 
-**Dataset images in this public repository:** 55 files under `outputs/` (16 distinct source images) plus 6 result-view screenshots appear to be X-AIGD internal-validation images and derivatives (inventory in data/README.md). They carry no attribution notice yet. If CC BY 4.0 applies, attribution is required. Nothing has been removed or added.
+## D. Optional licence choices for the owner's own code (no choice made)
 
-### 2. Dataset-code terms (code published alongside a dataset)
+These options become available only after ownership is confirmed (first row of C):
 
-| Item | Stated terms | Relevance |
-|---|---|---|
-| `github.com/Coxy7/X-AIGD` | Apache-2.0 (README and LICENSE) | Covers that repository's **code only**, not the dataset. The project uses its own loaders (`src/datasets/xaigd.py`); no X-AIGD code is copied here as far as the repository shows |
-| `download_real_images.py` in `Coxy7/X-AIGD` (Hugging Face) | dataset repository's terms | Not used by this project |
-| Tiny-GenImage tooling | none identified | Project loaders are its own (`src/datasets/tiny_genimage.py`) |
+- **Keep the default, "all rights reserved".** This is the current state. Others can view the code but may not reuse it.
+- **A permissive licence for the code only.** For example MIT or Apache-2.0 for `server/`, `frontend/src/`, `src/` and the scripts. Apache-2.0 adds a patent grant and a NOTICE convention.
+- **Separate terms for the checkpoints and documentation.** These would follow the outcome of the dataset rows in C. One licence across code, weights and data isn't recommended.
 
-### 3. Pretrained-weight terms
+## Who can supply the missing facts
 
-| Weights | Stated terms | Notes |
-|---|---|---|
-| `timm/deit_tiny_patch16_224.fb_in1k` (initialisation of both deployed checkpoints) | model card tag `apache-2.0`; "Trained on ImageNet-1k by paper authors" | The revision used isn't recorded. ImageNet's own terms are separate and **unresolved** |
-| Project checkpoints (`checkpoints/*.pt`) | **none chosen** | Derived from the weights above plus the datasets in §1. Which upstream obligations carry over is **unresolved** |
-| Qwen2.5-VL-3B-Instruct (optional, off, not redistributed) | its model card | Not used by the deployment |
-
-### 4. Generated-image terms (images inside the datasets)
-
-| Generators | Terms | Status |
-|---|---|---|
-| Tiny-GenImage: ADM, BigGAN, GLIDE, Midjourney, SD 1.4, SD 1.5, VQDM, Wukong (generator mapping in `outputs/stage1_evaluation/deit_tiny/final_evaluation.json` and the current card) | each model or service has its own output terms (Midjourney is a commercial service) | **Not checked** |
-| X-AIGD: the generator names are in the dataset's `generator` field (e.g. `SD_3.5L-raw` per the card); not recorded in project outputs | each generator's output terms | **Not checked** |
-| "Real" images: Tiny-GenImage (source not stated on the card); X-AIGD (not used) | — | **Unknown** for Tiny-GenImage |
-
-### Who can supply the missing evidence
-
-- **The owner's ClearML workspace:** queried 2026-12-09 (metadata only); it doesn't store the download URL, command or date. Only **the owner's notes or SageMaker history** can supply those.
-- **Upstream maintainers** (Kaggle/Hugging Face Tiny-GenImage; X-AIGD authors): original-dataset terms, real-image sources, generator terms.
-- **UTS 32040 subject coordinator and any industry partner:** IP terms that decide ownership of the code and checkpoints.
-
-## Attribution that is kept as is
-
-- README "Credits and licence", `docs/research/README.md` and the site footer credit the UTS 32040 Industry Project.
-- Technical references (DeiT/timm, Qwen2.5-VL, Tiny-GenImage, X-AIGD, ClearML dataset IDs) and the research handover documents in `docs/research/handover/` are unchanged.
-- **Claude attribution:** future Claude attribution is disabled in `~/.claude/settings.json` (`"attribution": {"commit": "", "pr": "", "sessionUrl": false}`). Eight commits that were already pushed carry a `Co-Authored-By: Claude …` trailer. They were **not** rewritten or force-pushed. A squash merge of PR #1 with the prepared message produces one commit without them on `main`; the branch history keeps them.
-
-## Decisions for the repository owner
-
-1. **Who owns the research code and checkpoints?** Check the UTS 32040 subject terms and any industry-partner or IP agreement. The owner states they did the work alone; that is recorded, but legal ownership still depends on those terms.
-2. **May the trained weights be public?** The repository and the checkpoints are already public on GitHub. If the dataset or partner terms forbid redistribution, the checkpoints may need to be removed from future commits. History cannot be "un-published" without a rewrite, which you have ruled out.
-3. **Credit:** the owner did the work alone, so no team credit is needed. Decide how to credit the subject (UTS 32040) and any partner, if their terms require it.
-4. **Which licence, if any, for each layer?** Options include keeping "all rights reserved" (the current default), a permissive licence for the TraceLens application layer only (for example MIT or Apache-2.0, once you're sure you own it), and separate terms for the weights. Don't choose a single blanket licence for code, weights and data together.
-5. **Dataset obligations:** you've identified the sources as `TheKernel01/Tiny-GenImage` (currently CC BY-NC-SA 4.0) and `Coxy7/X-AIGD` (CC BY 4.0). The ClearML hashes match the upstream data states whose cards say exactly that. Decide what attribution and licence notices the public checkpoints and the 55 committed dataset-derived images need, and whether the NonCommercial terms affect publishing them.
-6. **Generated- and real-image terms:** decide whether generator output terms or real-image sources (§4) affect publishing the checkpoints or demo images. Needs the dataset authors' records.
-
-No licence has been changed and no checkpoint removed. Both wait on these decisions.
+- **The owner:** the UTS subject terms and any partner agreement; the download notes or SageMaker history (exact upstream commit and download date, which ClearML doesn't store).
+- **The Tiny-GenImage / Kaggle maintainers:** the original dataset's terms and the real-image sources.
+- **The X-AIGD authors and the generator providers:** generator output terms.

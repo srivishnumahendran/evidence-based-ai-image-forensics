@@ -2,9 +2,10 @@
 
 Concepts that came up while building TraceLens, recorded to study later rather than taught mid-task. Each entry says where it appears in this project. Mark an item `[x]` once you understand it.
 
-## Pending hands-on task (not done)
+## Hands-on evaluation task
 
-- [ ] **Training / robustness experiment.** Still **pending**. Deploying the existing checkpoints in TraceLens v1.1 does **not** complete it: no model was retrained, fine-tuned or stress-tested in this release.
+- [x] **Robustness / evaluation experiment (2026-12-09).** Stage 1 clean baseline reproduced and 15-condition perturbation sensitivity measured; Stage 2 clean validation and test evaluation done ([RESEARCH_AUDIT.md](RESEARCH_AUDIT.md)). No model was retrained.
+- [ ] **Outside this release's scope (optional future study):** Stage 2 perturbation testing, bootstrap confidence intervals, and any retraining.
 
 ## Python packaging and environments
 - [ ] **Wheels and platform tags** (`macosx_10_9_x86_64`, `manylinux_2_28_x86_64`, `cp312`): why torch 2.8 installs on Linux but not on an Intel Mac. *Where:* `requirements-cpu-macos-intel.txt` vs `requirements-docker.txt`.

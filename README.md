@@ -1,6 +1,6 @@
 # TraceLens
 
-**Look closer at how an image was made.** TraceLens is a web app that estimates whether an image is AI-generated and shows the visual evidence behind the estimate: which artifact categories score highly, and where in the image the evidence model looks. A person can then judge the result instead of trusting a single number.
+**Look closer at how an image was made.** TraceLens is a web app that estimates whether an image is AI-generated and, separately, shows candidate visual evidence: which artifact categories a second model scores highly, and which coarse image regions it scores highest. A person can then inspect the image instead of trusting a single number. The candidate evidence comes from a different model and does not explain the detector's score.
 
 > **Research prototype.** Predictions and highlighted regions are model outputs, not proof of an image's origin. Do not use TraceLens as a forensic certification service.
 
@@ -15,8 +15,8 @@
 
 ## What it does
 
-1. **Prediction.** A DeiT-Tiny classifier (Stage 1) gives an *AI-generated model score* and a verdict against a fixed, validated threshold.
-2. **Candidate evidence.** A separate region-aware DeiT-Tiny model (Stage 2) scores seven artifact categories (edge/shape, texture, colour, symbol/text, semantic, commonsense, physics), each against its own calibrated threshold. It also produces a 14 × 14 spatial probability map. The app shows an overlay, the probability map on a fixed scale, outlines of cells above the localisation threshold, and an unaltered crop.
+1. **Prediction.** A DeiT-Tiny classifier (Stage 1) gives an *AI-generated model score* and a verdict against a fixed threshold (0.514108) chosen on internal validation data.
+2. **Candidate evidence.** A separate region-aware DeiT-Tiny model (Stage 2) scores seven artifact categories (edge/shape, texture, colour, symbol/text, semantic, commonsense, physics), each against its own threshold chosen on a 138-image validation split (some of these thresholds flag Texture and Semantics on most images). It also produces a 14 × 14 map of sigmoid scores, which are coarse candidate regions rather than precise localisation. The app shows an overlay, the score map on a fixed scale, outlines of cells above the localisation threshold, and an unaltered crop.
 3. **Language observation (optional, experimental).** On a GPU server, Qwen2.5-VL can describe the crop. It never changes the prediction. It is **off** in the CPU deployment.
 
 The three outputs are kept visibly separate in the UI and in the downloadable report. Stage 2 does not explain Stage 1, and neither proves origin.
@@ -81,17 +81,17 @@ Uploads exist only for the duration of the request: in memory, or in a temporary
 | `checkpoints/deit_tiny_detector.pt` | Stage 1 detector, threshold 0.514108 | `40a30bf116466afcd6a402e2d51b61607f69f811fa46b351bfe6459082858127` |
 | `checkpoints/deit_region_calibrated.pt` | Stage 2 region model (epoch 21, best spatial AP), category thresholds `[0.53, 0.16, 0.53, 0.82, 0.13, 0.57, 0.2]`, localisation threshold 0.14 | `e34135cec2b346050e9c35831e121566318af95969dfdd200d89974045dbc5fc` |
 
-Both load with `strict=True` and `weights_only=True`. TraceLens did not retrain or change any model, threshold or prediction. CPU inference reproduces the saved GPU predictions for the two baseline images within 1e-3 (exact verdict, category and region count), and every test run checks this.
+Model cards (lineage, data roles, results, failure modes, reproduction): [Stage 1](docs/MODEL_CARD_STAGE1.md) · [Stage 2](docs/MODEL_CARD_STAGE2.md). Both load with `strict=True` and `weights_only=True`. TraceLens did not retrain or change any model, threshold or prediction. CPU inference reproduces the saved GPU predictions for the two baseline images within 1e-3 (exact verdict, category and region count), and every test run checks this.
 
 ## Evaluation and limitations
 
 Recorded on saved SageMaker runs (details and caveats: [docs/REPORT_RESULTS.md](docs/REPORT_RESULTS.md)):
 
-- **Stage 1 (Tiny-GenImage):** DeiT-Tiny AUROC 0.9725 on internal validation. On the separate evaluation: AUROC 0.9458, accuracy 0.8766, and **AUROC 0.8740 on generators withheld from training** (Midjourney, Wukong).
-- **Stage 2 (X-AIGD):** global spatial AP 0.2257, pointing accuracy 0.4046 and artifact macro F1 0.4449 on a 138-image internal validation split, which was also used for checkpoint and threshold selection. Rare categories (colour 7, physics 9, commonsense 13 positives) are unreliable.
+- **Stage 1 (Tiny-GenImage), clean images:** DeiT-Tiny AUROC 0.9725 on internal validation (used for selection). On the separate 7,000-image evaluation split: AUROC 0.9458, accuracy 0.8766 (fake recall 83 %, real-image false-positive rate 7.9 %), and **AUROC 0.8740 on generators withheld from training** (Midjourney, Wukong). Re-run on CPU on 2026-12-09 with identical confusion matrices.
+- **Stage 2 (X-AIGD), clean images:** on the 138-image validation split that selected the epoch and all thresholds: category macro F1 0.514 at the deployed thresholds (0.445 at a fixed 0.5), global spatial AP 0.226, pointing accuracy 0.405. On the 2,419-image test split (inspected during earlier development, so not blind; 8 of 13 generators unseen): macro F1 0.382, spatial AP 0.200, pointing 0.352. Rare categories (colour, commonsense, physics) have test F1 0.11–0.16.
 - **VLM:** qualitative only. It has produced unsupported claims (e.g. a "headless" statue), so it is experimental and off by default.
 
-Known limits: unseen generators, edited or recompressed photos, and images far from the training distribution. A Stage 1 sensitivity test on synthetic degradations (2026-12-09) gave these AUROC drops: about 0.10–0.25 under JPEG recompression (quality 90–50), up to 0.25 for withheld generators under added noise. Strong downscaling (≤128 px) or blur makes most real photos score as AI-generated. Real and fake test images also differ in format and size, so part of the detector's signal may be compression or size cues ([details](docs/REPORT_RESULTS.md)). Stage 2 on clean X-AIGD test images (2026-12-09, a split inspected during development, 8 of 13 generators unseen) gave artifact-category macro F1 0.38 and spatial AP 0.20, with the peak cell inside the annotation for 35 % of annotated maps. The evidence regions are coarse 14 × 14 candidates, not precise localisation, and some category thresholds fire on most images. Stage 2 robustness has not been tested. Scores are not calibrated probabilities. No independent external validation has been done. Which files support each figure, and what a robustness evaluation still needs: [docs/RESEARCH_AUDIT.md](docs/RESEARCH_AUDIT.md).
+Known limits: unseen generators, edited or recompressed photos, and images far from the training distribution. **Stage 1 perturbation sensitivity** is separate from its clean performance. A test on synthetic degradations (2026-12-09) gave these AUROC drops: about 0.10–0.25 under JPEG recompression (quality 90–50), up to 0.25 for withheld generators under added noise. JPEG recompression also lowers scores for AI-generated images (fake recall 25 % at quality 50), and strong downscaling (≤128 px) or blur makes most real photos score as AI-generated. Real and fake test images also differ in format and size, so part of the detector's signal may be compression or size cues ([details](docs/REPORT_RESULTS.md)). **Stage 2:** its regions are coarse 14 × 14 candidates (peak cell inside the annotation for 35 % of annotated test maps), not precise localisation; Semantics and Texture are flagged on most test images, and Symbol/text recall is 0.30. Stage 2 perturbation testing and confidence intervals were not performed and are outside this release's evaluation scope. All figures are single-run point estimates without significance tests. Scores are not calibrated probabilities. No independent external validation has been done. Which files support each figure: [docs/RESEARCH_AUDIT.md](docs/RESEARCH_AUDIT.md).
 
 ## API
 
@@ -139,6 +139,6 @@ Do not commit credentials, datasets or user images.
 
 ## Credits and licence
 
-TraceLens is built on **Evidence-Based AI Image Forensics using Vision-Language Models**, a UTS 32040 Industry Project (2026). The research record is in [docs/research/](docs/research/README.md).
+TraceLens and the research it builds on, **Evidence-Based AI Image Forensics using Vision-Language Models** (a UTS 32040 Industry Project, 2026), were carried out by the repository owner alone. The research record is in [docs/research/](docs/research/README.md). Datasets, pretrained weights and their notices are credited in [ATTRIBUTION.md](ATTRIBUTION.md): X-AIGD (Xiao et al., 2026; CC BY 4.0 per its card), whose images appear in `outputs/` and the screenshots, and Tiny-GenImage (CC BY-NC-SA 4.0 per its card), used to train Stage 1.
 
-**No licence has been chosen for this repository yet**, so the default "all rights reserved" applies until a `LICENSE` file is added. Third-party components keep their own licences: PyTorch, timm/DeiT, FastAPI, React, Vite, lucide and Caddy, plus Qwen2.5-VL and the Tiny-GenImage and X-AIGD datasets. Check each upstream licence or model or dataset card before reusing weights or data. Ownership questions and the decisions still open are listed in [docs/LICENSING.md](docs/LICENSING.md).
+**No licence has been chosen for this repository yet**, so the default "all rights reserved" applies until a `LICENSE` file is added. Third-party components keep their own licences: PyTorch, timm/DeiT, FastAPI, React, Vite, lucide and Caddy, plus Qwen2.5-VL and the Tiny-GenImage and X-AIGD datasets. The checkpoints' reuse terms are undecided; check each upstream licence or card before reusing weights or data. Confirmed facts and open questions: [docs/LICENSING.md](docs/LICENSING.md).

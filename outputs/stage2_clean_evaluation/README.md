@@ -28,8 +28,8 @@ Protocol: [docs/STAGE2_EVALUATION_PROTOCOL.md](../../docs/STAGE2_EVALUATION_PROT
 
 | Metric | Validation (138) | Test (2,419) | Test − validation |
 |---|---|---|---|
-| Macro precision / recall / F1 | 0.465 / 0.671 / 0.515 | 0.358 / 0.547 / 0.382 | −0.107 / −0.124 / −0.133 |
-| Micro precision / recall / F1 | 0.520 / 0.855 / 0.647 | 0.424 / 0.751 / 0.542 | −0.096 / −0.104 / −0.105 |
+| Macro precision / recall / F1 | 0.465 / 0.671 / 0.514 | 0.358 / 0.547 / 0.382 | −0.107 / −0.124 / −0.132 |
+| Micro precision / recall / F1 | 0.520 / 0.855 / 0.646 | 0.424 / 0.751 / 0.542 | −0.096 / −0.104 / −0.105 |
 | Support-weighted F1 | 0.682 | 0.573 | −0.109 |
 | mAP macro / micro (threshold-free) | 0.451 / 0.680 | 0.375 / 0.600 | −0.076 / −0.080 |
 | Exact-match accuracy / Hamming loss | 0.080 / 0.254 | 0.041 / 0.334 | −0.038 / +0.080 |
@@ -50,8 +50,8 @@ Protocol: [docs/STAGE2_EVALUATION_PROTOCOL.md](../../docs/STAGE2_EVALUATION_PROT
 |---|---|---|---|
 | Global spatial AP (all cells, threshold-free) | 0.226 | 0.200 | −0.026 |
 | Pointing accuracy (peak cell inside annotation) | 0.405 | 0.352 | −0.052 |
-| Mean IoU / cell precision / recall / F1 per map @ 0.14 | 0.173 / 0.325 / 0.332 / 0.252 | 0.158 / 0.270 / 0.332 / 0.232 | −0.016 / −0.055 / −0.000 / −0.021 |
-| Pooled cells @ 0.14: precision / recall / F1 / IoU | 0.250 / 0.352 / 0.292 / 0.171 | 0.215 / 0.371 / 0.272 / 0.158 | −0.034 / +0.019 / −0.020 / −0.013 |
+| Mean IoU / cell precision / recall / F1 per map @ 0.14 | 0.173 / 0.325 / 0.332 / 0.252 | 0.157 / 0.270 / 0.332 / 0.231 | −0.016 / −0.055 / −0.000 / −0.020 |
+| Pooled cells @ 0.14: precision / recall / F1 / IoU | 0.250 / 0.352 / 0.292 / 0.171 | 0.215 / 0.370 / 0.272 / 0.158 | −0.034 / +0.019 / −0.020 / −0.013 |
 | Share of cells predicted / annotated | 0.069 / 0.049 | 0.066 / 0.038 | |
 
-Per-category localisation: `project_metrics.per_category` in each `final_evidence_evaluation.json`. No metric was undefined in either split. Per-image predictions are kept outside Git.
+Figures are rounded once from the JSON (corrected 2026-12-09: five values in an earlier version of this table were rounded twice, e.g. validation macro F1 0.51450 shown as 0.515). Per-category localisation: `project_metrics.per_category` in each `final_evidence_evaluation.json`. No metric was undefined in either split. Per-image predictions are kept outside Git.

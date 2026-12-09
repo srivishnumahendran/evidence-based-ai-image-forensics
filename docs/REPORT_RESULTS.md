@@ -1,6 +1,6 @@
 # Recorded Experimental Results — Report Reference
 
-**Status:** Collected from user-provided SageMaker logs through 20 October 2026. These are records of the experiments, **not newly reproduced measurements**. Original outputs in the SageMaker repository are authoritative. **Exceptions:** the Stage 1 test-set evaluation of `deit_tiny_detector.pt` was independently re-run on 2026-12-09 and reproduced, with identical confusion matrices and AUROC within 10⁻⁶ ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). The Stage 1 robustness evaluation and the Stage 2 clean validation and test evaluation below are new measurements from 2026-12-09.
+**Status:** Collected from the owner's SageMaker logs through 20 October 2026. These are records of the experiments, **not newly reproduced measurements**. Original outputs in the SageMaker repository are authoritative. **Exceptions:** the Stage 1 test-set evaluation of `deit_tiny_detector.pt` was independently re-run on 2026-12-09 and reproduced, with identical confusion matrices and AUROC within 10⁻⁶ ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). The Stage 1 robustness evaluation and the Stage 2 clean validation and test evaluation below are new measurements from 2026-12-09.
 
 ## Research goal and separation of responsibilities
 
@@ -69,7 +69,7 @@ Internal training 21,600 images; internal validation 2,400. Generator IDs 4 (Mid
 - **Blur radii are in stored-image pixels.** After the detector's resize to 224 px, the effective blur differs by source size: a 1024 px Midjourney image shrinks about 4.6×, which weakens the blur, while a 128 px BigGAN image is enlarged 1.75×.
 - **Resize caps affect sources differently:** 256 px leaves four fake generators unchanged; 128 px leaves BigGAN unchanged; 64 px changes everything.
 - **The three noise strengths reuse one noise draw per image** (scaled), so they are not independent samples.
-- **Scope:** one dataset, one checkpoint, one run of point estimates without confidence intervals, and synthetic degradations only. This doesn't establish general robustness or real-world performance. Stage 2 robustness has **not** been evaluated.
+- **Scope:** one dataset, one checkpoint, one run of point estimates without confidence intervals, and synthetic degradations only. This doesn't establish general robustness or real-world performance, and it measures sensitivity, not clean performance (reported separately above). Stage 2 perturbation testing was **not performed**; it is outside this release's agreed evaluation scope.
 
 ## Stage 2 — X-AIGD evidence detection
 
@@ -80,7 +80,9 @@ UID-grouped split: 780 training, 138 internal validation from 918 labelled train
 | Original BCE (best val loss, epoch 13) | 0.0914 | 0.2508 | 0.3053 | 0.4322 | 0.0834 |
 | Conv decoder (best val loss, epoch 11) | 0.1953 | 0.2818 | 0.2214 | 0.4168 | 0.1501 |
 | Region-distribution (best val loss, epoch 11) | 0.1994 | 0.3367 | 0.3244 | 0.4181 | 0.1435 |
-| Region-distribution (best spatial AP, epoch 21) | 0.2257 | 0.3706 | 0.4046 | 0.4449 | 0.1593 |
+| Region-distribution (best spatial AP, epoch 21) | 0.2257 | 0.3706 † | 0.4046 | 0.4449 | 0.1593 |
+
+† **Present-artifact AP: historical record, not reproduced.** Re-running the deployed weights on 2026-12-09 reproduced every other recorded validation metric exactly, but a reconstruction of present-artifact AP gives 0.3666, not 0.3706. The original definition isn't in the repository. Because the weights are identical and the other metrics match, a definition difference is the likely reason, but that isn't proven. The recorded values in this table are kept unchanged; the metric isn't adjusted to match and shouldn't be used as a headline result. Artifact macro F1 in this table is at a fixed 0.5 threshold.
 
 **Recorded relative gain:** selected region model spatial AP vs original BCE: **147.1%** (relative change on the recorded validation comparison, not a blind generalisation claim).
 
@@ -112,23 +114,24 @@ UID-grouped split: 780 training, 138 internal validation from 918 labelled train
 
 **This is a new measurement.** It followed [STAGE2_EVALUATION_PROTOCOL.md](STAGE2_EVALUATION_PROTOCOL.md), fixed before inference. Checkpoint `deit_region_calibrated.pt` (SHA-256 `e34135ce…`) with its stored thresholds unchanged; X-AIGD at the hash-verified revision `8f012bc35e4f`; CPU. Full tables: [outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md).
 
-- **Validation reproduces the record exactly.** The original seed-42 UID-grouped split was rebuilt (780/138, category positives 91/43/7/32/67/13/9, no UID overlap). The training script's metrics for epoch 21 match exactly: global spatial AP 0.2257, pointing 0.4046, macro F1 at 0.5 0.4449, micro F1 at 0.5 0.6165, IoU and cell F1 at 0.5. The calibrated per-category F1 values and the pooled-cell metrics at 0.10 and 0.14 also match. One reconstructed metric, present-artifact AP, doesn't match (0.3666 vs 0.3706); its original definition isn't in the repository.
+- **Validation reproduces the record exactly.** The original seed-42 UID-grouped split was rebuilt (780/138, category positives 91/43/7/32/67/13/9, no UID overlap). The training script's metrics for epoch 21 match exactly: global spatial AP 0.2257, pointing 0.4046, macro F1 at 0.5 0.4449, micro F1 at 0.5 0.6165, IoU and cell F1 at 0.5. The calibrated per-category F1 values and the pooled-cell metrics at 0.10 and 0.14 also match. One reconstructed metric, present-artifact AP, doesn't match (0.3666 vs the recorded 0.3706); its original definition isn't in the repository, so it is **not reproduced**, isn't adjusted, and isn't a headline result.
 - **First test results for this checkpoint** (2,419 images; no earlier test result exists to compare against):
 
 | | Validation (138, used for selection) | Test (2,419, inspected earlier in development) |
 |---|---|---|
-| Category macro F1 / micro F1 (deployed thresholds) | 0.515 / 0.647 | 0.382 / 0.542 |
+| Category macro F1 / micro F1 (deployed thresholds) | 0.514 / 0.646 | 0.382 / 0.542 |
 | Category mAP macro (threshold-free) | 0.451 | 0.375 |
 | Global spatial AP (14 × 14 grid) | 0.226 | 0.200 |
 | Pointing accuracy | 0.405 | 0.352 |
-| Mean per-map IoU @ 0.14 | 0.173 | 0.158 |
+| Mean per-map IoU @ 0.14 | 0.173 | 0.157 |
 
 **Interpretation**
-- **The drop from validation to test is expected in direction.** The validation split chose the epoch and all thresholds, and the test set contains **8 of 13 generators never seen in train or validation**. Classification falls more (macro F1 −0.13) than localisation (spatial AP −0.03, pointing −0.05).
+- **Test scores are lower than validation scores.** Classification falls more (macro F1 −0.13) than localisation (spatial AP −0.03, pointing −0.05). Two possible contributors weren't tested separately: the validation split selected the epoch and all thresholds, and the test set contains **8 of 13 generators never seen in train or validation**. This comparison doesn't establish the cause, and no significance test was done.
 - **Some deployed thresholds make categories fire on most images.** At test time, Semantics (threshold 0.13) is predicted for 2,359 of 2,419 images (support 1,116) and Texture (0.16) for 2,041 (support 568). Recall is high but precision is low. Symbol / text (0.82) goes the other way: precision 0.69, recall 0.30. These thresholds were tuned on very few validation positives and aren't changed here.
 - **Rare categories stay weak:** colour F1 0.11, commonsense 0.15, physics 0.16 on test, although test support (126–291) is far larger than in validation (7–13).
+- **Category predictions and candidate regions are separate outputs.** The classification figures above are image-level category flags; the localisation figures measure a coarse candidate-region map.
 - **Localisation is coarse candidate-region evidence.** On test, about a third of annotated maps (35 %) have their peak cell inside the annotation, and the average per-map IoU is 0.16 on a 14 × 14 grid. That isn't pixel-level localisation. A highlighted region also doesn't show why the Stage 1 detector reached its decision: the two models are separate.
-- **Limits:** one dataset, one checkpoint, clean images only, point estimates without confidence intervals. The test split isn't untouched. Per-generator test results weren't pre-registered and aren't reported. Stage 2 robustness is still **pending**.
+- **Limits:** one dataset, one checkpoint, clean images only, point estimates without confidence intervals. The test split isn't untouched. Per-generator test results weren't pre-registered and aren't reported. **The Stage 2 clean evaluation is complete.** Stage 2 perturbation testing and confidence intervals were **not performed**; they are outside this release's agreed evaluation scope.
 
 ## Qwen VLM review — qualitative, not a validated score
 
@@ -149,8 +152,9 @@ UID-grouped split: 780 training, 138 internal validation from 918 labelled train
 4. Some stage2 model training-summary macro F1 values were tuned with thresholds and differ from checkpoint-comparison metrics. Report thresholding and model selection explicitly.
 5. VLM qualitative results do not establish actual image provenance, and no aggregate independent VLM faithfulness score has been measured.
 6. A genuine independent external validation is needed before claiming robust open-world AI detection.
-7. Stage 1 robustness is a sensitivity evaluation on synthetic degradations with a format/size confound between real and fake images (see above). It is not evidence of real-world robustness. Stage 2 robustness is still pending.
-8. The Stage 2 test results (2026-12-09) are on a split inspected during earlier development; describe them as such, not as blind results. The validation split selected all Stage 2 thresholds.
+7. Stage 1 robustness is a sensitivity evaluation on synthetic degradations with a format/size confound between real and fake images (see above). It is not evidence of real-world robustness, and it is reported separately from clean performance. Stage 2 perturbation testing and confidence intervals were not performed (outside this release's scope).
+8. The Stage 2 test results (2026-12-09) are on a split inspected during earlier development; describe them as such, not as blind results. The validation split selected all Stage 2 thresholds. Stage 2 regions are candidate areas from a separate model, not explanations of Stage 1 decisions.
+9. Present-artifact AP (recorded 0.3706) was not reproduced (reconstruction 0.3666, definition missing); don't use it as a headline metric.
 
 ## Authoritative source locations on AWS
 
