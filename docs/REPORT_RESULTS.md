@@ -1,6 +1,6 @@
 # Recorded Experimental Results — Report Reference
 
-**Status:** Collected from user-provided SageMaker logs through 20 October 2026. These are records of the experiments, **not newly reproduced measurements**. Original outputs in the SageMaker repository are authoritative.
+**Status:** Collected from user-provided SageMaker logs through 20 October 2026. These are records of the experiments, **not newly reproduced measurements**. Original outputs in the SageMaker repository are authoritative. **Exception:** the Stage 1 test-set evaluation of `deit_tiny_detector.pt` was independently re-run on 2026-12-09 and reproduced, with identical confusion matrices and AUROC within 10⁻⁶ ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)).
 
 ## Research goal and separation of responsibilities
 

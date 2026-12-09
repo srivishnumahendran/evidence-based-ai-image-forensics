@@ -1,0 +1,133 @@
+{
+  "verdict": "EXACT",
+  "verdict_rule": "confusion matrix identical (3223, 277, 587, 2913) and |delta AUROC| <= 1e-6 for overall and held-out",
+  "criteria_file": "outputs/baseline_reproduction/comparison_criteria.json (recorded 2026-12-09T04:28:34Z, before inference)",
+  "run": {
+    "started_utc": "2026-12-09T04:30:52Z",
+    "ended_utc": "2026-12-09T04:33:03Z",
+    "wall_seconds": 130.55,
+    "device": "cpu",
+    "exit_code": 0,
+    "command": "HF_DATASETS_CACHE=~/tracelens-eval/hf-datasets-cache HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 ~/tracelens-eval/venv/bin/python -m src.evaluation.evaluate_detector --model deit_tiny --checkpoint checkpoints/deit_tiny_detector.pt --dataset-local-dir ~/tracelens-eval/data/tiny_genimage_6fe130484ab9 --hf-cache-dir ~/tracelens-eval/hf-datasets-cache --batch-size 64 --num-workers 4 --results-dir outputs/baseline_reproduction",
+    "code_commit": "89495eb + validation-only loading change in src/datasets/tiny_genimage.py (this commit)",
+    "clearml_tracking": "off"
+  },
+  "environment": {
+    "python": "3.12.7",
+    "os": "macOS 15.7.9 x86_64 (Intel Core i9-8950HK, 6 torch threads)",
+    "torch": "2.2.2",
+    "torchvision": "0.17.2",
+    "timm": "1.0.3",
+    "numpy": "1.26.4",
+    "datasets": "4.2.0",
+    "pyarrow": "21.0.0",
+    "scikit-learn": "1.9.1",
+    "Pillow": "11.3.0",
+    "pandas": "2.3.3",
+    "differs_from_requirements": "requirements.txt pins torch 2.8.0 / torchvision 0.23.0; PyTorch publishes no macOS x86_64 wheels after 2.2.2. The historical run's own environment versions were not recorded."
+  },
+  "checkpoint": {
+    "path": "checkpoints/deit_tiny_detector.pt",
+    "sha256": "40a30bf116466afcd6a402e2d51b61607f69f811fa46b351bfe6459082858127",
+    "git_blob": "f8ff37eec21ddebcb8e5cb0c048f13396feec893",
+    "decision_threshold": 0.5141081809997559,
+    "threshold_source": "checkpoint 'decision_threshold' (internal validation); not tuned"
+  },
+  "dataset": {
+    "repo": "TheKernel01/Tiny-GenImage",
+    "revision": "6fe130484ab982d389a3b3094be38111757ecba3",
+    "note": "data files identical at 89c4fe9efd0ebc7ce5c7641ef57d578ccd639c69 and in ClearML version fa50f8f521e84d869134e01276c31843",
+    "files": [
+      {
+        "path": "data/validation-00000-of-00004.parquet",
+        "size": 433181356,
+        "sha256": "9f9d4803045f2bcd4815f4381fef65b80d923d75104775c3435e452c85460558",
+        "recomputed_sha256_match": true
+      },
+      {
+        "path": "data/validation-00001-of-00004.parquet",
+        "size": 441983256,
+        "sha256": "24d0169086b7398327383a4c2075d551fc663452602f73b3410483529a1d3bbb",
+        "recomputed_sha256_match": true
+      },
+      {
+        "path": "data/validation-00002-of-00004.parquet",
+        "size": 435573773,
+        "sha256": "d2a637c2d1cf5aa4d576fedf27cf34a461a764cd5e3fe291214f02ee61011e69",
+        "recomputed_sha256_match": true
+      },
+      {
+        "path": "data/validation-00003-of-00004.parquet",
+        "size": 424969538,
+        "sha256": "e8efe734ebe1757d4995a763688ca91c5a2752edfea7f381708220d4c28b7ae2",
+        "recomputed_sha256_match": true
+      }
+    ],
+    "counts": {
+      "total": 7000,
+      "real": 3500,
+      "fake": 3500,
+      "fake_per_generator": {
+        "ADM": 500,
+        "BigGAN": 500,
+        "GLIDE": 500,
+        "Midjourney": 500,
+        "SD15": 500,
+        "VQDM": 500,
+        "Wukong": 500,
+        "SD14": 0
+      }
+    },
+    "subsets": {
+      "overall": "all 7000",
+      "held_out_unseen": "3500 real + 1000 fake (Midjourney id 4, Wukong id 8) = 4500",
+      "seen": "3500 real + 2500 fake (ADM, BigGAN, GLIDE, SD15, VQDM) = 6000"
+    }
+  },
+  "metrics": {
+    "overall": {
+      "auroc": 0.9457855918367346,
+      "accuracy": 0.8765714285714286,
+      "confusion_tn_fp_fn_tp": [
+        3223,
+        277,
+        587,
+        2913
+      ]
+    },
+    "held_out_unseen": {
+      "auroc": 0.8740117142857143,
+      "accuracy": 0.858,
+      "confusion_tn_fp_fn_tp": [
+        3223,
+        277,
+        362,
+        638
+      ]
+    },
+    "seen": {
+      "auroc": 0.9744951428571429,
+      "accuracy": 0.9163333333333333,
+      "confusion_tn_fp_fn_tp": [
+        3223,
+        277,
+        225,
+        2275
+      ]
+    }
+  },
+  "historical": {
+    "overall_auroc": 0.9457857142857143,
+    "overall_accuracy": 0.8765714285714286,
+    "held_out_auroc": 0.8740125714285716,
+    "seen_auroc": 0.9744949714285714
+  },
+  "deltas": {
+    "overall_auroc": -1.2244897973356927e-07,
+    "overall_accuracy": 0.0,
+    "held_out_auroc": -8.571428572468065e-07,
+    "seen_auroc": 1.714285714493613e-07,
+    "note": "Confusion matrices for overall, seen and held-out are identical, so no prediction crossed the threshold differently. AUROC differs by <=8.6e-7: tiny floating-point differences in scores between environments change a few tied/near-tied rankings."
+  },
+  "outputs_path_redaction": "In deit_tiny/final_evaluation.json, 'checkpoint' was made repo-relative and the home directory in 'dataset_root' replaced with '~' after the run; no metric was edited."
+}

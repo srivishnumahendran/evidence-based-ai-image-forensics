@@ -1,0 +1,48 @@
+{
+  "recorded_utc": "2026-12-09T04:28:34+00:00",
+  "recorded_before_inference": true,
+  "historical_source": "outputs/stage1_evaluation/deit_tiny/final_evaluation.json (full precision)",
+  "fixed_threshold": 0.5141081809997559,
+  "historical": {
+    "overall": {
+      "support": 7000,
+      "positives": 3500,
+      "negatives": 3500,
+      "auroc": 0.9457857142857143,
+      "accuracy": 0.8765714285714286,
+      "confusion_matrix_tn_fp_fn_tp": [
+        3223,
+        277,
+        587,
+        2913
+      ]
+    },
+    "heldout_unseen": {
+      "definition": "all real images + fakes from Midjourney and Wukong",
+      "support": 4500,
+      "positives": 1000,
+      "auroc": 0.8740125714285716
+    },
+    "seen": {
+      "support": 6000,
+      "auroc": 0.9744949714285714
+    }
+  },
+  "published_4dp": {
+    "overall_auroc": 0.9458,
+    "overall_accuracy": 0.8766,
+    "heldout_auroc": 0.874
+  },
+  "criteria": {
+    "preconditions (all required)": [
+      "checkpoint SHA-256 40a30bf116466afcd6a402e2d51b61607f69f811fa46b351bfe6459082858127",
+      "four validation parquet SHA-256s equal the recorded ClearML/Hugging Face manifest",
+      "threshold exactly 0.5141081809997559, taken from the checkpoint, not tuned",
+      "sample counts exact: overall 7000 (3500 real / 3500 fake), held-out 4500 (1000 fake), seen 6000"
+    ],
+    "EXACT": "confusion matrix identical (3223, 277, 587, 2913) and |delta AUROC| <= 1e-6 for overall and held-out",
+    "REPRODUCED_WITHIN_TOLERANCE": "not EXACT, but |delta overall AUROC| <= 0.001, |delta held-out AUROC| <= 0.001 and |delta overall accuracy| <= 0.002 (14 of 7000 images) against the full-precision historical values",
+    "NOT_REPRODUCED": "any precondition fails or any metric is outside the tolerance above; investigate, do not tune",
+    "rationale": "Same checkpoint and byte-identical data; the remaining differences are numerical (CPU here vs the historical SageMaker run, torch 2.2.2 here vs the requirements' 2.8.0). Tolerances are fixed now, before inference, and will not be changed after seeing results."
+  }
+}

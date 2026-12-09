@@ -76,7 +76,7 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 
 **Follow-up (not release-blocking)**
 - Licence choice per layer (LICENSING.md decision 4); until then the default "all rights reserved" applies.
-- Robustness evaluation: dataset access plus 6 steps (RESEARCH_AUDIT.md). Pending.
+- Robustness evaluation: 6 steps (RESEARCH_AUDIT.md). Step 1, the clean Stage 1 baseline, **reproduced on 2026-12-09** ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). Steps 2–6, perturbation testing and Stage 2, are pending.
 - External GitHub uptime probe: activate and test after the merge (RUNBOOK "Alerting").
 - Root MFA confirmation (security hygiene; urgent but independent of the release).
 - IPv6 certificate coverage, sustained-capacity measurement, the single instance (Known issues).
@@ -87,5 +87,5 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 2. ✅ Done 2026-12-09: Healthchecks.io heartbeat set up and its failure email confirmed.
 3. Confirm root MFA is enabled.
 4. Make the licensing decisions in [LICENSING.md](LICENSING.md).
-5. Arrange dataset access (ClearML or a local copy) for the pending robustness evaluation ([RESEARCH_AUDIT.md](RESEARCH_AUDIT.md)).
+5. Dataset access for Stage 1 is in place (hash-verified local validation shards, outside Git). The rest of the robustness evaluation is pending ([RESEARCH_AUDIT.md](RESEARCH_AUDIT.md)).
 6. Review PR #1 and, if happy, squash-merge it yourself with the prepared message. After the merge, test the external probe with `simulate_failure`.

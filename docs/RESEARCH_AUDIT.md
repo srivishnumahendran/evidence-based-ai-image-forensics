@@ -26,7 +26,7 @@ Metric-family caution (kept from `docs/REPORT_RESULTS.md`): training summaries r
 - Calibrated probabilities. Scores are model outputs compared with a threshold.
 - Stage 2 performance on an untouched test set. X-AIGD test data was inspected during development (handover guide).
 
-## Remaining work for the planned robustness evaluation (status: **pending**)
+## Remaining work for the planned robustness evaluation (status: **pending**; step 1 done)
 
 No training is needed. It's inference with the existing checkpoints, so it can run on the Mac CPU at no cost.
 
@@ -38,7 +38,7 @@ No training is needed. It's inference with the existing checkpoints, so it can r
 - Environment: run natively with `requirements.txt` (`datasets`/`pyarrow` are deliberately absent from the deployed image). Never in or against the production server.
 
 **Steps**
-1. **Reproduce the clean baseline first.** Run `python -m src.evaluation.evaluate_detector --checkpoint checkpoints/deit_tiny_detector.pt --dataset-id fa50f8f5…` (or `--dataset-local-dir`) and confirm AUROC 0.9458, accuracy 0.8766 and held-out AUROC 0.8740 from `outputs/stage1_evaluation/deit_tiny/final_evaluation.json`. A mismatch means the data or environment differs; stop there.
+1. ✅ **Reproduce the clean baseline first. Done 2026-12-09: reproduced.** On CPU, using the hash-verified validation shards at upstream commit `6fe1304…`, the confusion matrices are identical and the AUROCs differ by under 10⁻⁶: overall 0.9457856, accuracy 0.8765714, held-out 0.8740117. Details: [outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md). `--dataset-local-dir` now accepts a folder holding only the `validation-*` shards.
 2. **Fix the protocol before seeing results.** Commit the transformations and strengths (for example JPEG quality 95/75/50, downscale 0.5×/0.25× then back up, centre crop 80 %, Gaussian blur σ 1/2, Gaussian noise σ 0.02), the seed, and the metrics: AUROC, accuracy and fake-detection rate at the unchanged threshold 0.514108, split into seen and held-out generators.
 3. **Add a perturbation option.** `evaluate_detector.py` and `evaluate_evidence.py` have none today. Add a deterministic `--perturbation` argument applied to the PIL image before normalisation, with unit tests showing that output is byte-identical when it isn't used.
 4. **Run Stage 1** for each transformation; write to a new `outputs/robustness/stage1/<transform>/` directory, never over existing outputs.

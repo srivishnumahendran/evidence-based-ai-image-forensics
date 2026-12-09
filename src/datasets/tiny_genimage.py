@@ -77,12 +77,12 @@ def load_tiny_genimage(
     dataset_id: str = DEFAULT_TINY_DATASET_ID,
     local_dir: str | Path | None = None,
     cache_dir: str | Path | None = None,
+    splits: Sequence[str] = ("train", "validation"),
 ):
+    """Load the requested splits' parquet shards; only those shards need to exist."""
     root = resolve_dataset_root(dataset_id=dataset_id, local_dir=local_dir)
-    train_files = find_parquet_files(root, ["train-*.parquet"])
-    validation_files = find_parquet_files(root, ["validation-*.parquet"])
     ds = load_parquet_dataset_dict(
-        {"train": train_files, "validation": validation_files},
+        {split: find_parquet_files(root, [f"{split}-*.parquet"]) for split in splits},
         cache_dir=cache_dir,
     )
     return ds, root
@@ -207,6 +207,7 @@ def load_official_validation_dataset(
         dataset_id=dataset_id,
         local_dir=local_dir,
         cache_dir=cache_dir,
+        splits=("validation",),
     )
     raw = dataset_dict["validation"]
     if max_samples is not None:
@@ -227,6 +228,7 @@ def load_official_validation_subsets(
         dataset_id=dataset_id,
         local_dir=local_dir,
         cache_dir=cache_dir,
+        splits=("validation",),
     )
     raw = dataset_dict["validation"]
     holdout = _holdout_ids(holdout_generators, raw)
