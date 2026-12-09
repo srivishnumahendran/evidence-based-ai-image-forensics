@@ -113,7 +113,11 @@ say "$summary"
 
 if [ -n "$HEARTBEAT_URL" ]; then
   if [ "$status" = OK ]; then hb_url=$HEARTBEAT_URL; else hb_url=${HEARTBEAT_URL%/}/fail; fi
-  curl -fsS --max-time 10 --retry 2 -o /dev/null --data-raw "$summary" "$hb_url" 2>/dev/null \
-    || say "ALERT heartbeat ping failed (the monitoring service will alert when pings stop)"
+  # The URL is a secret: pass it to curl on stdin (-K -), never on the command line, and never log it.
+  if printf 'url = "%s"\n' "$hb_url" | curl -fsS --max-time 10 --retry 2 -o /dev/null --data-raw "$summary" -K - 2>/dev/null; then
+    say "HEARTBEAT sent $( [ "$status" = OK ] && echo success || echo fail ) signal"
+  else
+    say "ALERT heartbeat ping failed (the monitoring service will alert when pings stop)"
+  fi
 fi
 [ "$status" = OK ]

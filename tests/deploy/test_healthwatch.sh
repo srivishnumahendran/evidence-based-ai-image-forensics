@@ -24,7 +24,12 @@ EOF
 cat > "$WORK/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 if [[ "$*" == *acme* ]]; then exit "${FAKE_ACME_RC:-0}"; fi
-if [[ "$*" == *hc-ping.example* ]]; then echo "${*: -1} ${*: -2:1}" >> "$CALLS.hb"; exit 0; fi
+if [[ "$*" == *"-K -"* ]]; then   # heartbeat: URL arrives on stdin, never in argv
+  [[ "$*" == *hc-ping* ]] && { echo "URL IN ARGV" >> "$CALLS.hb"; exit 0; }
+  url=$(sed -n 's/^url = "\(.*\)"$/\1/p'); data=""; prev=""
+  for a in "$@"; do [ "$prev" = --data-raw ] && data=$a; prev=$a; done
+  echo "$url $data" >> "$CALLS.hb"; exit 0
+fi
 printf '%s' "${FAKE_HTTP_CODE:-200}"; exit "${FAKE_CURL_RC:-0}"
 EOF
 cat > "$WORK/bin/openssl" <<'EOF'
@@ -96,7 +101,7 @@ reset_state; rc=$(run FAKE_CERT_HOURS=100)
 expect "no heartbeat URL configured: nothing is pinged" '[ ! -e "$CALLS.hb" ]'
 echo "TRACELENS_HEARTBEAT_URL=https://hc-ping.example/uuid" >> "$WORK/app/.env"
 reset_state; rc=$(run FAKE_CERT_HOURS=100)
-expect "healthy: pings the success URL with the summary" 'grep -q "^https://hc-ping.example/uuid OK app=running/healthy" "$CALLS.hb"'
+expect "healthy: pings the success URL with the summary, URL not in argv or log" 'grep -q "^https://hc-ping.example/uuid OK app=running/healthy" "$CALLS.hb" && ! grep -q "URL IN ARGV" "$CALLS.hb" && ! grep -q hc-ping "$LOG" && grep -q "^HEARTBEAT sent success signal" "$LOG"'
 reset_state; rc=$(run FAKE_CERT_HOURS=30)
 expect "certificate under 48 h without renewal: DEGRADED and pings /fail" '[ "$rc" = 1 ] && grep -q "^https://hc-ping.example/uuid/fail DEGRADED" "$CALLS.hb" && grep -q "^CERT expires in" "$LOG"'
 reset_state; rc=$(run FAKE_CURL_RC=60 FAKE_HTTP_CODE=000)

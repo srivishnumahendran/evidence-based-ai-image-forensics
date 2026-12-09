@@ -47,7 +47,7 @@ REMOTE_ID=$("${SSH[@]}" "docker image inspect tracelens:$TAG --format '{{.Id}}'"
 echo "Remote image ID matches the verified image: $REMOTE_ID"
 
 scp -q -i "$KEY" deploy/lightsail/compose.yaml deploy/lightsail/Caddyfile deploy/lightsail/env.example \
-  deploy/lightsail/healthwatch.sh "$HOST:/opt/tracelens/"
+  deploy/lightsail/healthwatch.sh deploy/lightsail/heartbeat.sh "$HOST:/opt/tracelens/"
 "${SSH[@]}" "TAG=$TAG IP=$IP bash -s" <<'REMOTE'
 set -euo pipefail
 cd /opt/tracelens
@@ -57,7 +57,7 @@ PREVIOUS=$(grep -E '^TRACELENS_TAG=' .env | cut -d= -f2- || true)
 touch .maintenance   # the watchdog must not "recover" containers that compose is replacing
 sed -i "s/^TRACELENS_TAG=.*/TRACELENS_TAG=$TAG/" .env
 sed -i "s/^TRACELENS_SITE_ADDRESS=REPLACE_WITH_STATIC_IP$/TRACELENS_SITE_ADDRESS=$IP/" .env
-chmod 600 .env; chmod 755 healthwatch.sh
+chmod 600 .env; chmod 755 healthwatch.sh heartbeat.sh
 echo "*/5 * * * * ubuntu /opt/tracelens/healthwatch.sh" | sudo tee /etc/cron.d/tracelens-healthwatch >/dev/null
 echo "previous release: ${PREVIOUS:-none} -> new release: $TAG" | tee -a releases.log
 docker compose up -d
