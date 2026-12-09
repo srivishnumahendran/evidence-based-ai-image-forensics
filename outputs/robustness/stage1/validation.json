@@ -1,0 +1,25 @@
+{
+  "conditions_expected": 15,
+  "conditions_valid": 15,
+  "problems": {},
+  "clean_vs_baseline": {
+    "identical_confusion_matrices": true,
+    "max_abs_auroc_difference": 0.0,
+    "per_subset": {
+      "overall": {
+        "identical_confusion_matrix": true,
+        "abs_auroc_difference": 0.0
+      },
+      "seen": {
+        "identical_confusion_matrix": true,
+        "abs_auroc_difference": 0.0
+      },
+      "unseen": {
+        "identical_confusion_matrix": true,
+        "abs_auroc_difference": 0.0
+      }
+    },
+    "reproduces_baseline": true
+  },
+  "undefined_metrics": {}
+}

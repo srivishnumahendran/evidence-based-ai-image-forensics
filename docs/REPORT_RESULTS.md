@@ -1,6 +1,6 @@
 # Recorded Experimental Results — Report Reference
 
-**Status:** Collected from user-provided SageMaker logs through 20 October 2026. These are records of the experiments, **not newly reproduced measurements**. Original outputs in the SageMaker repository are authoritative. **Exception:** the Stage 1 test-set evaluation of `deit_tiny_detector.pt` was independently re-run on 2026-12-09 and reproduced, with identical confusion matrices and AUROC within 10⁻⁶ ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)).
+**Status:** Collected from user-provided SageMaker logs through 20 October 2026. These are records of the experiments, **not newly reproduced measurements**. Original outputs in the SageMaker repository are authoritative. **Exceptions:** the Stage 1 test-set evaluation of `deit_tiny_detector.pt` was independently re-run on 2026-12-09 and reproduced, with identical confusion matrices and AUROC within 10⁻⁶ ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). The Stage 1 robustness evaluation below is a new measurement from 2026-12-09.
 
 ## Research goal and separation of responsibilities
 
@@ -30,6 +30,46 @@ Internal training 21,600 images; internal validation 2,400. Generator IDs 4 (Mid
 | DeiT-Tiny | 0.9458 | 0.8766 | 0.8740 |
 
 **Deployed:** `checkpoints/deit_tiny_detector.pt`, internal validation threshold **0.514108**. Evaluated probabilities are classifier scores and should not be presented as calibrated probabilities of true provenance.
+
+## Stage 1 robustness (sensitivity) evaluation — measured 2026-12-09
+
+**This is a new measurement, not a SageMaker record.** It followed the protocol fixed before any perturbed inference ([ROBUSTNESS_PROTOCOL.md](ROBUSTNESS_PROTOCOL.md)). The 15 conditions were run on the 7,000 hash-verified official validation images, with the unchanged deployed detector and fixed threshold 0.5141081809997559, on CPU. Each perturbation was applied alone to the decoded image before the unchanged preprocessing. The clean control reproduced the baseline exactly (identical confusion matrices, AUROC difference 0). Full tables, including per-subset accuracy, precision, recall, F1 and per-generator rates: [outputs/robustness/stage1/summary.md](../outputs/robustness/stage1/summary.md).
+
+| Condition | Overall AUROC (Δ abs) | Held-out AUROC (Δ abs) | Real-image FPR % (Δ pp) |
+|---|---|---|---|
+| `clean` | 0.9458 | 0.8740 | 7.9 |
+| `jpeg_q90` | 0.8433 (−0.103) | 0.8027 (−0.071) | 8.1 (+0.2) |
+| `jpeg_q70` | 0.7488 (−0.197) | 0.7709 (−0.103) | 5.7 (−2.2) |
+| `jpeg_q50` | 0.6924 (−0.253) | 0.7368 (−0.137) | 3.0 (−4.9) |
+| `resize_max256` | 0.9540 (+0.008) | 0.8897 (+0.016) | 5.4 (−2.5) |
+| `resize_max128` | 0.7512 (−0.195) | 0.6832 (−0.191) | 84.1 (+76.2) |
+| `resize_max64` | 0.7093 (−0.237) | 0.6188 (−0.255) | 96.8 (+88.9) |
+| `blur_r0.5` | 0.9529 (+0.007) | 0.8930 (+0.019) | 5.7 (−2.2) |
+| `blur_r1.0` | 0.9501 (+0.004) | 0.8674 (−0.007) | 10.9 (+3.0) |
+| `blur_r2.0` | 0.7466 (−0.199) | 0.4380 (−0.436) | 90.9 (+83.0) |
+| `noise_s0.01` | 0.9334 (−0.012) | 0.8685 (−0.006) | 6.4 (−1.5) |
+| `noise_s0.03` | 0.8821 (−0.064) | 0.7104 (−0.164) | 7.9 (+0.0) |
+| `noise_s0.05` | 0.8385 (−0.107) | 0.6272 (−0.247) | 12.8 (+4.9) |
+| `brightness_x0.7` | 0.9305 (−0.015) | 0.8537 (−0.020) | 16.8 (+8.9) |
+| `brightness_x1.3` | 0.9327 (−0.013) | 0.8443 (−0.030) | 5.1 (−2.8) |
+
+Δ AUROC is an absolute difference from `clean`; rate changes are percentage points (pp). The real-image false-positive rate is over the same 3,500 real images in every subset.
+
+**Observed findings (descriptive, single run, no significance testing)**
+1. **JPEG recompression causes the largest consistent drop in ranking quality** (overall AUROC −0.103 at quality 90, −0.253 at quality 50). At the fixed threshold it pushes fakes towards "real": overall recall falls from 83.2 % to 24.9 % at q50, while the real-image FPR *falls* to 3.0 %. BigGAN detection falls from 97.2 % to 29.2 % already at q90.
+2. **Strong downscaling (longest edge ≤ 128 px) and blur radius 2 push real images towards "fake".** The real-image FPR is 84.1 % at 128 px, 96.8 % at 64 px and 90.9 % at blur r2.0, so at the fixed threshold almost everything is flagged. Held-out AUROC under blur r2.0 is 0.438, **below 0.5**: held-out fakes then rank, on average, as *less* fake than the blurred real images.
+3. **Noise hurts held-out generators far more than seen ones.** At σ 0.05, held-out AUROC changes by −0.247 versus −0.052 for seen generators. Midjourney detection falls from 56.0 % to 11.2 %.
+4. **Mild conditions change AUROC little but shift the operating point.** Brightness ×0.7 changes overall AUROC by −0.015 but raises the real-image FPR from 7.9 % to 16.8 %. Blur r1.0 changes overall AUROC by +0.004 with FPR +3.0 pp.
+5. **Small improvements:** `resize_max256` (+0.008 overall, +0.016 held-out AUROC) and `blur_r0.5` (+0.007, +0.019). They are small and shouldn't be read as genuine gains; in particular, `resize_max256` leaves ADM, BigGAN, GLIDE and VQDM images untouched while shrinking real, SD15, Wukong and Midjourney images.
+
+**AUROC vs fixed-threshold metrics.** AUROC measures ranking quality independently of any threshold. Accuracy, precision, recall, F1, the false-positive rate and detection rates reflect the single threshold chosen on clean internal-validation data. Several conditions mainly move scores across that threshold, with a much smaller AUROC change (brightness, blur r1.0). Others reverse which errors dominate (JPEG lowers false positives while missing most fakes). No threshold was re-tuned.
+
+**Interpretation limits**
+- **Dataset confound:** in this split, real images are JPEG photos of about 500 px, while fakes are PNGs at fixed sizes per generator: BigGAN 128, ADM/GLIDE/VQDM 256, SD15/Wukong 512, Midjourney 1024. JPEG recompression re-encodes the reals but encodes the fakes for the first time. Downscaling and blur make reals look more like small or smooth generator outputs. The pattern is consistent with the detector partly using **format, compression or size cues**. These results **cannot establish** that it relies only on such shortcuts, nor that it learns only generation artefacts.
+- **Blur radii are in stored-image pixels.** After the detector's resize to 224 px, the effective blur differs by source size: a 1024 px Midjourney image shrinks about 4.6×, which weakens the blur, while a 128 px BigGAN image is enlarged 1.75×.
+- **Resize caps affect sources differently:** 256 px leaves four fake generators unchanged; 128 px leaves BigGAN unchanged; 64 px changes everything.
+- **The three noise strengths reuse one noise draw per image** (scaled), so they are not independent samples.
+- **Scope:** one dataset, one checkpoint, one run of point estimates without confidence intervals, and synthetic degradations only. This doesn't establish general robustness or real-world performance. Stage 2 robustness has **not** been evaluated.
 
 ## Stage 2 — X-AIGD evidence detection
 
@@ -87,6 +127,7 @@ UID-grouped split: 780 training, 138 internal validation from 918 labelled train
 4. Some stage2 model training-summary macro F1 values were tuned with thresholds and differ from checkpoint-comparison metrics. Report thresholding and model selection explicitly.
 5. VLM qualitative results do not establish actual image provenance, and no aggregate independent VLM faithfulness score has been measured.
 6. A genuine independent external validation is needed before claiming robust open-world AI detection.
+7. Stage 1 robustness is a sensitivity evaluation on synthetic degradations with a format/size confound between real and fake images (see above). It is not evidence of real-world robustness. Stage 2 robustness is still pending.
 
 ## Authoritative source locations on AWS
 

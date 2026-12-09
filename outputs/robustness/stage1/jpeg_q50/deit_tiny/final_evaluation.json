@@ -1,0 +1,259 @@
+{
+  "model": "deit_tiny",
+  "checkpoint": "checkpoints/deit_tiny_detector.pt",
+  "dataset_id": "fa50f8f521e84d869134e01276c31843",
+  "dataset_root": "~/tracelens-eval/data/tiny_genimage_6fe130484ab9",
+  "threshold": 0.5141081809997559,
+  "holdout_generators": [
+    "Midjourney",
+    "Wukong"
+  ],
+  "generator_mapping": {
+    "Real": 0,
+    "ADM": 1,
+    "BigGAN": 2,
+    "GLIDE": 3,
+    "Midjourney": 4,
+    "SD14": 5,
+    "SD15": 6,
+    "VQDM": 7,
+    "Wukong": 8
+  },
+  "splits": {
+    "overall": {
+      "threshold": 0.5141081809997559,
+      "support": 7000,
+      "positives": 3500,
+      "negatives": 3500,
+      "accuracy": 0.6094285714285714,
+      "balanced_accuracy": 0.6094285714285714,
+      "precision": 0.893223819301848,
+      "recall": 0.24857142857142858,
+      "sensitivity": 0.24857142857142858,
+      "specificity": 0.9702857142857143,
+      "npv": 0.5635579156986392,
+      "f1": 0.38891372373714794,
+      "mcc": 0.316180242000564,
+      "false_positive_rate": 0.029714285714285714,
+      "false_negative_rate": 0.7514285714285714,
+      "brier_score": 0.3363311429788844,
+      "log_loss": 1.53943460774301,
+      "tn": 3396,
+      "fp": 104,
+      "fn": 2630,
+      "tp": 870,
+      "confusion_matrix": [
+        [
+          3396,
+          104
+        ],
+        [
+          2630,
+          870
+        ]
+      ],
+      "auroc": 0.6924079591836734,
+      "average_precision": 0.7309347259229615,
+      "loss": 1.5394346143858773
+    },
+    "seen": {
+      "threshold": 0.5141081809997559,
+      "support": 6000,
+      "positives": 2500,
+      "negatives": 3500,
+      "accuracy": 0.6733333333333333,
+      "balanced_accuracy": 0.6139428571428571,
+      "precision": 0.8609625668449198,
+      "recall": 0.2576,
+      "sensitivity": 0.2576,
+      "specificity": 0.9702857142857143,
+      "npv": 0.6466108149276466,
+      "f1": 0.39655172413793105,
+      "mcc": 0.34010104771619987,
+      "false_positive_rate": 0.029714285714285714,
+      "false_negative_rate": 0.7424,
+      "brier_score": 0.2853940610018142,
+      "log_loss": 1.34920789260876,
+      "tn": 3396,
+      "fp": 104,
+      "fn": 1856,
+      "tp": 644,
+      "confusion_matrix": [
+        [
+          3396,
+          104
+        ],
+        [
+          1856,
+          644
+        ]
+      ],
+      "auroc": 0.6746593714285714,
+      "average_precision": 0.663106209651938
+    },
+    "unseen": {
+      "threshold": 0.5141081809997559,
+      "support": 4500,
+      "positives": 1000,
+      "negatives": 3500,
+      "accuracy": 0.8048888888888889,
+      "balanced_accuracy": 0.5981428571428572,
+      "precision": 0.6848484848484848,
+      "recall": 0.226,
+      "sensitivity": 0.226,
+      "specificity": 0.9702857142857143,
+      "npv": 0.814388489208633,
+      "f1": 0.3398496240601504,
+      "mcc": 0.31303847375464894,
+      "false_positive_rate": 0.029714285714285714,
+      "false_negative_rate": 0.774,
+      "brier_score": 0.16230144327002305,
+      "log_loss": 0.6683912760956698,
+      "tn": 3396,
+      "fp": 104,
+      "fn": 774,
+      "tp": 226,
+      "confusion_matrix": [
+        [
+          3396,
+          104
+        ],
+        [
+          774,
+          226
+        ]
+      ],
+      "auroc": 0.7367794285714285,
+      "average_precision": 0.5018989772428536
+    }
+  },
+  "per_generator": [
+    {
+      "generator_id": 1,
+      "generator": "ADM",
+      "is_holdout": false,
+      "fake_samples": 500,
+      "fake_detection_rate": 0.506,
+      "mean_fake_probability": 0.5060663100861711,
+      "accuracy": 0.91225,
+      "balanced_accuracy": 0.7381428571428572,
+      "precision": 0.7086834733893558,
+      "recall": 0.506,
+      "specificity": 0.9702857142857143,
+      "f1": 0.5904317386231038,
+      "auroc": 0.8766097142857142,
+      "average_precision": 0.6600120930026356,
+      "mcc": 0.5524880464709552
+    },
+    {
+      "generator_id": 2,
+      "generator": "BigGAN",
+      "is_holdout": false,
+      "fake_samples": 500,
+      "fake_detection_rate": 0.052,
+      "mean_fake_probability": 0.08170193985902006,
+      "accuracy": 0.8555,
+      "balanced_accuracy": 0.5111428571428571,
+      "precision": 0.2,
+      "recall": 0.052,
+      "specificity": 0.9702857142857143,
+      "f1": 0.08253968253968254,
+      "auroc": 0.5028845714285715,
+      "average_precision": 0.1401275433939993,
+      "mcc": 0.041564104114374514
+    },
+    {
+      "generator_id": 3,
+      "generator": "GLIDE",
+      "is_holdout": false,
+      "fake_samples": 500,
+      "fake_detection_rate": 0.284,
+      "mean_fake_probability": 0.2944187492939818,
+      "accuracy": 0.8845,
+      "balanced_accuracy": 0.6271428571428571,
+      "precision": 0.5772357723577236,
+      "recall": 0.284,
+      "specificity": 0.9702857142857143,
+      "f1": 0.3806970509383378,
+      "auroc": 0.7020994285714286,
+      "average_precision": 0.4061138510018451,
+      "mcc": 0.3500469508040592
+    },
+    {
+      "generator_id": 4,
+      "generator": "Midjourney",
+      "is_holdout": true,
+      "fake_samples": 500,
+      "fake_detection_rate": 0.13,
+      "mean_fake_probability": 0.17850144687686406,
+      "accuracy": 0.86525,
+      "balanced_accuracy": 0.5501428571428572,
+      "precision": 0.38461538461538464,
+      "recall": 0.13,
+      "specificity": 0.9702857142857143,
+      "f1": 0.19431988041853512,
+      "auroc": 0.7005582857142857,
+      "average_precision": 0.2634184573694361,
+      "mcc": 0.1648764652623431
+    },
+    {
+      "generator_id": 6,
+      "generator": "SD15",
+      "is_holdout": false,
+      "fake_samples": 500,
+      "fake_detection_rate": 0.35,
+      "mean_fake_probability": 0.3526996617090772,
+      "accuracy": 0.89275,
+      "balanced_accuracy": 0.6601428571428571,
+      "precision": 0.6272401433691757,
+      "recall": 0.35,
+      "specificity": 0.9702857142857143,
+      "f1": 0.4492939666238768,
+      "auroc": 0.750856,
+      "average_precision": 0.47175630449856065,
+      "mcc": 0.415838462039174
+    },
+    {
+      "generator_id": 7,
+      "generator": "VQDM",
+      "is_holdout": false,
+      "fake_samples": 500,
+      "fake_detection_rate": 0.096,
+      "mean_fake_probability": 0.11816813720963545,
+      "accuracy": 0.861,
+      "balanced_accuracy": 0.5331428571428571,
+      "precision": 0.3157894736842105,
+      "recall": 0.096,
+      "specificity": 0.9702857142857143,
+      "f1": 0.147239263803681,
+      "auroc": 0.5408471428571429,
+      "average_precision": 0.1744273399122449,
+      "mcc": 0.11465675314131255
+    },
+    {
+      "generator_id": 8,
+      "generator": "Wukong",
+      "is_holdout": true,
+      "fake_samples": 500,
+      "fake_detection_rate": 0.322,
+      "mean_fake_probability": 0.34097485899076857,
+      "accuracy": 0.88925,
+      "balanced_accuracy": 0.6461428571428571,
+      "precision": 0.6075471698113207,
+      "recall": 0.322,
+      "specificity": 0.9702857142857143,
+      "f1": 0.42091503267973857,
+      "auroc": 0.7730005714285715,
+      "average_precision": 0.46061762627067593,
+      "mcc": 0.38864973297939504
+    }
+  ],
+  "perturbation": {
+    "spec": "jpeg:50",
+    "kind": "jpeg",
+    "value": 50.0,
+    "seed": 42,
+    "protocol": "docs/ROBUSTNESS_PROTOCOL.md",
+    "protocol_tag": "tracelens-robustness-v1"
+  }
+}
