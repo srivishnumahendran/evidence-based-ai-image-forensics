@@ -71,8 +71,8 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 
 **Release blockers**
 1. **Production certificate renewal observed.** Check on 11 Dec, before expiry at 2026-12-13 21:21 UTC (RUNBOOK "Certificate renewal: production follow-up"); otherwise the README's live-demo link breaks.
-2. **Ownership and permission** to present the team project's code and checkpoints as this portfolio, and how to credit the team (LICENSING.md decisions 1 and 3).
-3. **Dataset provenance and licence obligations** for the publicly distributed checkpoints: which upstream each ClearML version came from, and the required attribution and licence notices. Upstream tags found: Tiny-GenImage copy CC BY-NC-SA 4.0; X-AIGD CC BY 4.0 (LICENSING.md decisions 2 and 5).
+2. **Ownership and permission** to publish the project's code and checkpoints as this portfolio under the UTS 32040 subject terms and any partner agreement (LICENSING.md decisions 1 and 3). The owner did the work alone; legal ownership still depends on those terms.
+3. **Dataset provenance and licence obligations** for the public checkpoints and the 55 committed dataset-derived images. The owner states the sources (`TheKernel01/Tiny-GenImage`, `Coxy7/X-AIGD`); the exact revisions await a ClearML hash comparison. Current upstream tags: CC BY-NC-SA 4.0 and CC BY 4.0 (data/README.md, LICENSING.md decisions 2 and 5).
 
 **Follow-up (not release-blocking)**
 - Licence choice per layer (LICENSING.md decision 4); until then the default "all rights reserved" applies.

@@ -24,6 +24,9 @@ credentials
 # ---- Data and large model caches (see data/README.md) ----
 data/*
 !data/README.md
+!data/provenance/
+data/provenance/*
+!data/provenance/*.json
 huggingface/
 wandb/
 

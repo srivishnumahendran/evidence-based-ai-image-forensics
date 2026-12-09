@@ -1,0 +1,359 @@
+{
+ "_note": "Upstream Hugging Face data-file states, queried 2026-12-09 via the Hub API (list_repo_commits + list_repo_tree expand=True). sha256 = Git LFS object SHA-256 of each parquet file (whole-file SHA-256, same algorithm ClearML uses for file entries). X-AIGD unlabeled_* files omitted (not used by this project). This records CURRENT upstream history; which state was downloaded is not established here.",
+ "repos": {
+  "TheKernel01/Tiny-GenImage": [
+   {
+    "commits": [
+     {
+      "sha": "56a0343c79c7b670a680b886c01bfbcfa835c656",
+      "date": "2026-04-01 15:35:51+00:00",
+      "title": "initial commit",
+      "card_license": "(README unavailable: EntryNotFoundError)"
+     }
+    ],
+    "files": []
+   },
+   {
+    "commits": [
+     {
+      "sha": "ac112edf1dc5380729efd93e3f98dc2753400ac5",
+      "date": "2026-04-01 15:46:52+00:00",
+      "title": "Upload dataset",
+      "card_license": "(no license field)"
+     },
+     {
+      "sha": "3a8468160e7cb6ab5c16974cb012c2cba828bc4b",
+      "date": "2026-04-01 18:50:17+00:00",
+      "title": "Update README.md",
+      "card_license": "(no license field)"
+     },
+     {
+      "sha": "694d6328fef1af5be6e3ba0135b570593ff48083",
+      "date": "2026-04-02 16:20:30+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-nc-sa-4.0"
+     }
+    ],
+    "files": [
+     {
+      "path": "data/train-00000-of-00007.parquet",
+      "size": 286000085,
+      "sha256": "5fa40659b37eb6e103932544d7e1d7d4739406d541eede5f863ef566d5d049ea"
+     },
+     {
+      "path": "data/train-00001-of-00007.parquet",
+      "size": 451731458,
+      "sha256": "c0107565bf468a5662e63d361dd6224bd26b3bfeb2fb6c1cd5c6b1ef2d3f00b6"
+     },
+     {
+      "path": "data/train-00002-of-00007.parquet",
+      "size": 1144980936,
+      "sha256": "a43feeab73354d7408e419be37c2d05ffb49109afbcee1feb704ee9c81fbea57"
+     },
+     {
+      "path": "data/train-00003-of-00007.parquet",
+      "size": 1160119271,
+      "sha256": "a0c2bfbde1f4ac59d2eab0e49272ce5fb705eb8dedf56200871a5752ea5c68b5"
+     },
+     {
+      "path": "data/train-00004-of-00007.parquet",
+      "size": 465426988,
+      "sha256": "67c2eea8745dee1b7b3989169bbe8928b82a70e6f092e2efcc0d4e5ccd544ce5"
+     },
+     {
+      "path": "data/train-00005-of-00007.parquet",
+      "size": 387389244,
+      "sha256": "54da7f7a8d5d942b904a83ab65ff5d0f954685bc6c930d588d9babb0390690f0"
+     },
+     {
+      "path": "data/train-00006-of-00007.parquet",
+      "size": 2727801996,
+      "sha256": "c376c54e649cbe4ea73a61dd8ce23b9a6727e77d30213162e0e1f8c412fd5b31"
+     },
+     {
+      "path": "data/validation-00000-of-00002.parquet",
+      "size": 575817559,
+      "sha256": "2ac262b2191e5bfa5ada3e9b4e31aa9a9e7f6aacc14aca9df96ff92163888974"
+     },
+     {
+      "path": "data/validation-00001-of-00002.parquet",
+      "size": 1159878861,
+      "sha256": "dc41b444648c03d690d7b7771356b193daf9f3d4e76833c9aea9d087b5a090da"
+     }
+    ]
+   },
+   {
+    "commits": [
+     {
+      "sha": "6ebfa68f06b913b620717819047701418b1e7433",
+      "date": "2026-04-03 08:19:58+00:00",
+      "title": "Delete data",
+      "card_license": "cc-by-nc-sa-4.0"
+     }
+    ],
+    "files": []
+   },
+   {
+    "commits": [
+     {
+      "sha": "6fe130484ab982d389a3b3094be38111757ecba3",
+      "date": "2026-04-03 08:29:41+00:00",
+      "title": "Upload dataset",
+      "card_license": "cc-by-nc-sa-4.0"
+     },
+     {
+      "sha": "89c4fe9efd0ebc7ce5c7641ef57d578ccd639c69",
+      "date": "2026-04-03 11:01:26+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-nc-sa-4.0"
+     }
+    ],
+    "files": [
+     {
+      "path": "data/train-00000-of-00014.parquet",
+      "size": 477111524,
+      "sha256": "27cfe6c9f36c97246107bd7e54f0ddf55c8584833d7843d96f6674e6536140ce"
+     },
+     {
+      "path": "data/train-00001-of-00014.parquet",
+      "size": 475157588,
+      "sha256": "82b6605e8d46610a6c02e1e294610efea335fe5778ce97e3bdf0d727446aa262"
+     },
+     {
+      "path": "data/train-00002-of-00014.parquet",
+      "size": 459735843,
+      "sha256": "d6c00cbc904cff07463b47d00bdf55a71f6ef56dd27ed8b4a07dc835544b177d"
+     },
+     {
+      "path": "data/train-00003-of-00014.parquet",
+      "size": 473256586,
+      "sha256": "e1bd805829ceb886a2656ffd62c7285dbf8690a9e3de6cc4d1a81e42a2855144"
+     },
+     {
+      "path": "data/train-00004-of-00014.parquet",
+      "size": 496744353,
+      "sha256": "ddd3d8bb10997ea93dfc09bd0fe53a5f41851ddcf0e30c1718070086025875d3"
+     },
+     {
+      "path": "data/train-00005-of-00014.parquet",
+      "size": 492774039,
+      "sha256": "b8a75b57c899d57d8af139b83e56f9678c87aca20c0028547a3cb34045cca459"
+     },
+     {
+      "path": "data/train-00006-of-00014.parquet",
+      "size": 472445879,
+      "sha256": "d4e6580b743c0cacd8ef0c1482337de65e568133fe427534823f7ee7e83d6699"
+     },
+     {
+      "path": "data/train-00007-of-00014.parquet",
+      "size": 462814015,
+      "sha256": "80fc59d498b2294053d948f12cc79bf157a542d722860f83255070094a300355"
+     },
+     {
+      "path": "data/train-00008-of-00014.parquet",
+      "size": 459604947,
+      "sha256": "3aeda2590afb21f04530dd0ed65581a7c8ddaa0aecd6fb98dbb7965efa3fe05d"
+     },
+     {
+      "path": "data/train-00009-of-00014.parquet",
+      "size": 460808878,
+      "sha256": "4b1b6078877124874625ddd90e0ab9c780b96ef088cd45e9a228fdec4c7c2c76"
+     },
+     {
+      "path": "data/train-00010-of-00014.parquet",
+      "size": 464008196,
+      "sha256": "460b43c615d7703909c851290fa5faa3b67f7c640025d198047c646a34e01d75"
+     },
+     {
+      "path": "data/train-00011-of-00014.parquet",
+      "size": 473944151,
+      "sha256": "59687f981269b94cf85a643b220793f3a3f94ba6ee9d9123974c2c9337d4df14"
+     },
+     {
+      "path": "data/train-00012-of-00014.parquet",
+      "size": 467135306,
+      "sha256": "31cb1c6e05b6c1068069588438b4d03f3de69c3228d0f5ef55bf778007d4f3bc"
+     },
+     {
+      "path": "data/train-00013-of-00014.parquet",
+      "size": 487949495,
+      "sha256": "e1f4e85def8e8cb5690af39053eb9b96f1a0735c0aec5363263835600a01d090"
+     },
+     {
+      "path": "data/validation-00000-of-00004.parquet",
+      "size": 433181356,
+      "sha256": "9f9d4803045f2bcd4815f4381fef65b80d923d75104775c3435e452c85460558"
+     },
+     {
+      "path": "data/validation-00001-of-00004.parquet",
+      "size": 441983256,
+      "sha256": "24d0169086b7398327383a4c2075d551fc663452602f73b3410483529a1d3bbb"
+     },
+     {
+      "path": "data/validation-00002-of-00004.parquet",
+      "size": 435573773,
+      "sha256": "d2a637c2d1cf5aa4d576fedf27cf34a461a764cd5e3fe291214f02ee61011e69"
+     },
+     {
+      "path": "data/validation-00003-of-00004.parquet",
+      "size": 424969538,
+      "sha256": "e8efe734ebe1757d4995a763688ca91c5a2752edfea7f381708220d4c28b7ae2"
+     }
+    ]
+   }
+  ],
+  "Coxy7/X-AIGD": [
+   {
+    "commits": [
+     {
+      "sha": "16e0c16fd99223e357986a15473a9158b3b46a50",
+      "date": "2026-02-08 15:28:49+00:00",
+      "title": "initial commit",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "3a9fba3d1e2f2048c66c3bc4cebfa1ed4bc30f0a",
+      "date": "2026-02-08 17:59:10+00:00",
+      "title": "Upload dataset",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "1d8f3ed4a24287d1ee4a61e4a4bbcf31fc191e56",
+      "date": "2026-02-08 18:03:26+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     }
+    ],
+    "files": []
+   },
+   {
+    "commits": [
+     {
+      "sha": "151698b90321e7b319d75897411bfa03d4557873",
+      "date": "2026-02-08 20:21:57+00:00",
+      "title": "Upload dataset",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "713bd17a4610250518c5925502be8852cbe3fe46",
+      "date": "2026-02-08 20:29:40+00:00",
+      "title": "Upload folder using huggingface_hub",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "6ce458fe829fc2e1a20da13b76e1696d8a80845a",
+      "date": "2026-02-08 20:32:50+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "087a68c1daf41047b62db83bf615a53ce63c12d0",
+      "date": "2026-02-11 02:40:11+00:00",
+      "title": "Upload dataset",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "02b323bbf1403b5d72e718ab11379dacbc991545",
+      "date": "2026-02-11 03:09:29+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "ce6c1e3078ada103366b4e8f35c7dc2fb26bf737",
+      "date": "2026-02-11 03:18:37+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "8a84c068b411bc32eba93c91955ce133e379cc92",
+      "date": "2026-02-15 08:36:05+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "dc161d0380d529415d0e3c822b4e5a07bdadfa7f",
+      "date": "2026-02-21 10:52:40+00:00",
+      "title": "Correct the description of image compression",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "4799860b3238d8f4b72c73703b2541da7a430286",
+      "date": "2026-03-03 07:02:08+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "d7383050739da3b6ac860e8bacb98494a82481c7",
+      "date": "2026-03-11 15:50:50+00:00",
+      "title": "Upload dataset",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "a0701ea774dee34c6ffc2ef9f6fb81d5d84d7e24",
+      "date": "2026-03-11 15:54:03+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "545a11bf3255b54f037447bb4bbbf4fd67df2bc4",
+      "date": "2026-03-11 15:55:56+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     }
+    ],
+    "files": [
+     {
+      "path": "data/labeled_test-00000-of-00001.parquet",
+      "size": 3490467718,
+      "sha256": "d053829fb532d25b8e6098c0695f718fe6e8ec05bc5e7760db3f21338b61e46b"
+     },
+     {
+      "path": "data/labeled_train-00000-of-00001.parquet",
+      "size": 1228506864,
+      "sha256": "e2237b34c1e0dd80b5012d1db28c5580eaccdb350978248652569f07bcde5710"
+     }
+    ]
+   },
+   {
+    "commits": [
+     {
+      "sha": "8f012bc35e4fecdff0566613f16953f1b7e3394a",
+      "date": "2026-03-12 11:13:43+00:00",
+      "title": "Upload dataset",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "43aa1df07caaa9888d0cb68214fa4b66da82ef1c",
+      "date": "2026-03-12 11:18:23+00:00",
+      "title": "Update README.md",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "af4426646a6e9c2e6e38a7db66c8973d2f788df5",
+      "date": "2026-03-12 12:09:12+00:00",
+      "title": "Add the Updates section",
+      "card_license": "cc-by-4.0"
+     },
+     {
+      "sha": "92180f32030507ab54a40d6f1b88f39d6cec8178",
+      "date": "2026-03-16 12:24:59+00:00",
+      "title": "Add metadata and code for reconstructing the real-data set",
+      "card_license": "cc-by-4.0"
+     }
+    ],
+    "files": [
+     {
+      "path": "data/labeled_test-00000-of-00001.parquet",
+      "size": 3488049189,
+      "sha256": "f86630ae51ef1103de204c879ad74d70bacaeca258489f2c32102851344a5c75"
+     },
+     {
+      "path": "data/labeled_train-00000-of-00001.parquet",
+      "size": 1228506864,
+      "sha256": "e2237b34c1e0dd80b5012d1db28c5580eaccdb350978248652569f07bcde5710"
+     }
+    ]
+   }
+  ]
+ }
+}
