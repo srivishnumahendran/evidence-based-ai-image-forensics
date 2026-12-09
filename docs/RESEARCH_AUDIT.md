@@ -31,7 +31,7 @@ Metric-family caution (kept from `docs/REPORT_RESULTS.md`): training summaries r
 No training is needed. It's inference with the existing checkpoints, so it can run on the Mac CPU at no cost.
 
 **Dataset access requirements**
-- ClearML: this Mac has no `~/clearml.conf`. The research environment pins `clearml==2.1.12` (`requirements.txt`). Running `evaluate_*.py --dataset-id …` needs the project workspace's ClearML credentials. Alternatively, `--dataset-local-dir` takes a local copy of the original parquet shards (`data/README.md`).
+- ClearML: configured on this Mac (2026-12-09); read-only metadata access works. Both versions' file hashes match upstream Hugging Face data states (data/README.md), so the hash-matched upstream files are an equivalent source. The research environment pins `clearml==2.1.12` (`requirements.txt`). Running `evaluate_*.py --dataset-id …` needs the project workspace's ClearML credentials. Alternatively, `--dataset-local-dir` takes a local copy of the original parquet shards (`data/README.md`).
 - Exact versions: Tiny-GenImage v1.0 `fa50f8f521e84d869134e01276c31843` (7,000 official validation records; holdout generators Midjourney and Wukong) and X-AIGD-Labeled v1.0 `e89e43f6109e4020aac0952af699531b` (138 internal-validation, 2,419 test).
 - Terms: confirm the dataset licences permit this use (see LICENSING.md; Tiny-GenImage may be non-commercial).
 - Download warning: `scripts/verify_clearml_datasets.py` and `--dataset-id` both call `get_local_copy()`, which downloads the **whole** ClearML version. For metadata only, use `scripts/inspect_clearml_provenance.py`. Sizes and which revision matches are in `data/README.md` ("What a robustness evaluation will need to download").

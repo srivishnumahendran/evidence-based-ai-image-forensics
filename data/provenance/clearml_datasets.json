@@ -1,0 +1,201 @@
+{
+ "_note": "Read-only ClearML metadata export (scripts/inspect_clearml_provenance.py, 2026-12-09). Only the datasets' small 'state' manifests were fetched (12 KB); no dataset content was downloaded. 'sha256' is the whole-file SHA-256 that ClearML computed from the local file at upload time and stored in the manifest. Artifact storage URLs and credentials are omitted.",
+ "datasets": {
+  "fa50f8f521e84d869134e01276c31843": {
+   "name": "Tiny-GenImage",
+   "project": "Evidence-Based AI Image Forensics/Datasets",
+   "version": "1.0",
+   "status": "completed",
+   "created_utc": "2026-09-19 03:26:52.196000+00:00",
+   "completed_utc": "2026-09-19 03:34:46.342000+00:00",
+   "comment": "Tiny-GenImage Stage-1 dataset containing only the official train and validation parquet shards.",
+   "parents": [],
+   "upload_entry_point": "register_dataset.py",
+   "upload_create_call": [
+    "ds = Dataset.create(dataset_project='Evidence-Based AI Image Forensics/Datasets/.datasets/Tiny-GenImage', dataset_name='Tiny-GenImage', dataset_version='1.0')"
+   ],
+   "upload_source_dir": [
+    "/home/sagemaker-user/ai_image_forensics/downloads/tiny_genimage/data"
+   ],
+   "artifacts": {
+    "data": {
+     "size": 930194674,
+     "type": "custom"
+    },
+    "data_001": {
+     "size": 932686513,
+     "type": "custom"
+    },
+    "data_002": {
+     "size": 933468949,
+     "type": "custom"
+    },
+    "data_003": {
+     "size": 938389928,
+     "type": "custom"
+    },
+    "data_004": {
+     "size": 931257799,
+     "type": "custom"
+    },
+    "data_005": {
+     "size": 932919007,
+     "type": "custom"
+    },
+    "data_006": {
+     "size": 938638929,
+     "type": "custom"
+    },
+    "data_007": {
+     "size": 944924264,
+     "type": "custom"
+    },
+    "data_008": {
+     "size": 856323117,
+     "type": "custom"
+    },
+    "state": {
+     "size": 5946,
+     "type": "dict"
+    }
+   },
+   "files": [
+    {
+     "path": "train-00000-of-00014.parquet",
+     "size": 477111524,
+     "sha256": "27cfe6c9f36c97246107bd7e54f0ddf55c8584833d7843d96f6674e6536140ce"
+    },
+    {
+     "path": "train-00001-of-00014.parquet",
+     "size": 475157588,
+     "sha256": "82b6605e8d46610a6c02e1e294610efea335fe5778ce97e3bdf0d727446aa262"
+    },
+    {
+     "path": "train-00002-of-00014.parquet",
+     "size": 459735843,
+     "sha256": "d6c00cbc904cff07463b47d00bdf55a71f6ef56dd27ed8b4a07dc835544b177d"
+    },
+    {
+     "path": "train-00003-of-00014.parquet",
+     "size": 473256586,
+     "sha256": "e1bd805829ceb886a2656ffd62c7285dbf8690a9e3de6cc4d1a81e42a2855144"
+    },
+    {
+     "path": "train-00004-of-00014.parquet",
+     "size": 496744353,
+     "sha256": "ddd3d8bb10997ea93dfc09bd0fe53a5f41851ddcf0e30c1718070086025875d3"
+    },
+    {
+     "path": "train-00005-of-00014.parquet",
+     "size": 492774039,
+     "sha256": "b8a75b57c899d57d8af139b83e56f9678c87aca20c0028547a3cb34045cca459"
+    },
+    {
+     "path": "train-00006-of-00014.parquet",
+     "size": 472445879,
+     "sha256": "d4e6580b743c0cacd8ef0c1482337de65e568133fe427534823f7ee7e83d6699"
+    },
+    {
+     "path": "train-00007-of-00014.parquet",
+     "size": 462814015,
+     "sha256": "80fc59d498b2294053d948f12cc79bf157a542d722860f83255070094a300355"
+    },
+    {
+     "path": "train-00008-of-00014.parquet",
+     "size": 459604947,
+     "sha256": "3aeda2590afb21f04530dd0ed65581a7c8ddaa0aecd6fb98dbb7965efa3fe05d"
+    },
+    {
+     "path": "train-00009-of-00014.parquet",
+     "size": 460808878,
+     "sha256": "4b1b6078877124874625ddd90e0ab9c780b96ef088cd45e9a228fdec4c7c2c76"
+    },
+    {
+     "path": "train-00010-of-00014.parquet",
+     "size": 464008196,
+     "sha256": "460b43c615d7703909c851290fa5faa3b67f7c640025d198047c646a34e01d75"
+    },
+    {
+     "path": "train-00011-of-00014.parquet",
+     "size": 473944151,
+     "sha256": "59687f981269b94cf85a643b220793f3a3f94ba6ee9d9123974c2c9337d4df14"
+    },
+    {
+     "path": "train-00012-of-00014.parquet",
+     "size": 467135306,
+     "sha256": "31cb1c6e05b6c1068069588438b4d03f3de69c3228d0f5ef55bf778007d4f3bc"
+    },
+    {
+     "path": "train-00013-of-00014.parquet",
+     "size": 487949495,
+     "sha256": "e1f4e85def8e8cb5690af39053eb9b96f1a0735c0aec5363263835600a01d090"
+    },
+    {
+     "path": "validation-00000-of-00004.parquet",
+     "size": 433181356,
+     "sha256": "9f9d4803045f2bcd4815f4381fef65b80d923d75104775c3435e452c85460558"
+    },
+    {
+     "path": "validation-00001-of-00004.parquet",
+     "size": 441983256,
+     "sha256": "24d0169086b7398327383a4c2075d551fc663452602f73b3410483529a1d3bbb"
+    },
+    {
+     "path": "validation-00002-of-00004.parquet",
+     "size": 435573773,
+     "sha256": "d2a637c2d1cf5aa4d576fedf27cf34a461a764cd5e3fe291214f02ee61011e69"
+    },
+    {
+     "path": "validation-00003-of-00004.parquet",
+     "size": 424969538,
+     "sha256": "e8efe734ebe1757d4995a763688ca91c5a2752edfea7f381708220d4c28b7ae2"
+    }
+   ],
+   "external_links": []
+  },
+  "e89e43f6109e4020aac0952af699531b": {
+   "name": "X-AIGD-Labeled",
+   "project": "Evidence-Based AI Image Forensics/Datasets",
+   "version": "1.0",
+   "status": "completed",
+   "created_utc": "2026-09-19 03:35:09.189000+00:00",
+   "completed_utc": "2026-09-19 03:43:52.554000+00:00",
+   "comment": "X-AIGD annotated subset for Stage-2 artifact classification and localisation. Contains labeled_train and labeled_test only.",
+   "parents": [],
+   "upload_entry_point": "register_dataset.py",
+   "upload_create_call": [
+    "ds = Dataset.create(dataset_project='Evidence-Based AI Image Forensics/Datasets/.datasets/X-AIGD-Labeled', dataset_name='X-AIGD-Labeled', dataset_version='1.0')"
+   ],
+   "upload_source_dir": [
+    "/home/sagemaker-user/ai_image_forensics/downloads/xaigd_labeled/data"
+   ],
+   "artifacts": {
+    "data": {
+     "size": 1227643030,
+     "type": "custom"
+    },
+    "data_001": {
+     "size": 3483376029,
+     "type": "custom"
+    },
+    "state": {
+     "size": 986,
+     "type": "dict"
+    }
+   },
+   "files": [
+    {
+     "path": "labeled_test-00000-of-00001.parquet",
+     "size": 3488049189,
+     "sha256": "f86630ae51ef1103de204c879ad74d70bacaeca258489f2c32102851344a5c75"
+    },
+    {
+     "path": "labeled_train-00000-of-00001.parquet",
+     "size": 1228506864,
+     "sha256": "e2237b34c1e0dd80b5012d1db28c5580eaccdb350978248652569f07bcde5710"
+    }
+   ],
+   "external_links": []
+  }
+ }
+}

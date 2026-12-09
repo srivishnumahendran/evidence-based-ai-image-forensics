@@ -21,7 +21,18 @@ Do not commit downloaded datasets, ClearML cache directories, or credentials to 
 - **Current upstream:** what the upstream repository shows *today*, from the Hugging Face Hub API on 2026-12-09. This is **not** proof of what was downloaded.
 - **Missing:** no evidence yet; the source that can supply it is named.
 
-**ClearML status:** **not yet queried.** This Mac has no ClearML configuration (`~/clearml.conf` absent, no `CLEARML_*` variables). Note that `scripts/verify_clearml_datasets.py` is **not** read-only: it calls `get_local_copy()` and downloads every shard of both datasets. Use the metadata-only `scripts/inspect_clearml_provenance.py` instead (no data download, no writes, secrets redacted).
+- **ClearML record:** read from the owner's ClearML workspace on 2026-12-09 with `scripts/inspect_clearml_provenance.py` (metadata only).
+
+**ClearML status: queried, read-only (2026-12-09).** `Dataset.get()` fetched each version's task record and its small `state` manifest (about 12 KB in total). No dataset content was downloaded and no ClearML object was created or changed. The sanitised result, without credentials or storage URLs, is [provenance/clearml_datasets.json](provenance/clearml_datasets.json). Note that `scripts/verify_clearml_datasets.py` is **not** read-only: it calls `get_local_copy()` and downloads every chunk of both versions.
+
+**How the revisions were matched (no download needed):** ClearML stores a whole-file SHA-256 for every file, computed from the local file at upload time. The Hugging Face Hub stores a whole-file SHA-256 for every LFS file (the `lfs.sha256` field). Both are metadata, so they were compared directly: every file of both ClearML versions has the same SHA-256 and size as one upstream data state (below).
+
+**What these hashes can't show (would need a download):**
+- That the stored ClearML zip chunks still contain those bytes (storage integrity). That needs downloading and re-hashing the chunks (~8.34 GB + ~4.71 GB).
+- Row- and image-level content (counts, labels, `uid`s). Only the file-level hashes were compared.
+- **Which exact upstream commit** was downloaded, where several commits hold identical data files (2 for Tiny-GenImage, 4 for X-AIGD). Downloading wouldn't settle this either: the files are byte-identical. The licence field is the same across each set.
+- The download date and the command or URL used. ClearML stores neither (see "Still missing").
+- The Hub's LFS hashes are taken as reported by the Hub API; they weren't recomputed.
 
 ### Tiny-GenImage v1.0 (ClearML `fa50f8f521e84d869134e01276c31843`)
 
@@ -29,13 +40,14 @@ Do not commit downloaded datasets, ClearML cache directories, or credentials to 
 |---|---|
 | Source (owner statement) | Downloaded by the owner from **https://huggingface.co/datasets/TheKernel01/Tiny-GenImage** and uploaded to the ClearML project **"Evidence-Based AI Image Forensics"** as this version |
 | Source (project record) | "Training therefore does **not** redownload the source datasets from Hugging Face" (`docs/research/handover/TRAINING_SKELETON_README.md`); no repository named. Git history holds no download or upload script |
-| Historical revision | **Missing.** No download date, Hub commit or file hashes are recorded in the project. **Supporting, not conclusive:** `scripts/verify_clearml_datasets.py` expects 14 `train-*` + 4 `validation-*` parquet shards. Upstream only had that layout from commit `6fe130484ab9` (2026-04-03 08:29 UTC) onwards (before that, 7 + 2 shards), consistent with a download after that time unless the files were re-sharded |
+| ClearML record | Name `Tiny-GenImage`, project `Evidence-Based AI Image Forensics/Datasets`, version `1.0`, status completed, no parents, no external links. Created 2026-09-19 03:26:52 UTC, completed 03:34:46 UTC. Comment: "Tiny-GenImage Stage-1 dataset containing only the official train and validation parquet shards." Uploaded by `register_dataset.py` (no Git repository recorded) with `add_files` from `/home/sagemaker-user/ai_image_forensics/downloads/tiny_genimage/data/`. **18 files** (14 `train-*` + 4 `validation-*` parquet), 8,359,198,723 bytes, stored as 9 zip chunks (8.34 GB) |
+| Historical revision | **Upstream data state from commit `6fe130484ab9` (2026-04-03 08:29 UTC), verified by hash:** all 18 ClearML SHA-256s and sizes equal the Hub LFS SHA-256s at that commit. Two upstream commits hold these exact files: `6fe130484ab9` and the current head `89c4fe9efd0e` (2026-04-03 11:01 UTC); which of the two was downloaded can't be told apart. **No match** with the earlier 7 + 2 shard state. Download date: not recorded; between 2026-04-03 08:29 UTC and the ClearML upload on 2026-09-19 |
 | Current upstream (2026-12-09) | Head `89c4fe9efd0ebc7ce5c7641ef57d578ccd639c69` (2026-04-03 11:01 UTC); public, not gated; 18 parquet files, 8.359 GB; card splits `train` 28,000 / `validation` 7,000; features `image`, `label`, `generator`. Data files unchanged since `6fe130484ab9`. Per-revision file SHA-256s: [provenance/huggingface_revisions.json](provenance/huggingface_revisions.json) |
 | Contents (project record) | 28,000 `train` + 7,000 `validation`; generator IDs Real 0, ADM 1, BigGAN 2, GLIDE 3, Midjourney 4, SD14 5, SD15 6, VQDM 7, Wukong 8 (`outputs/stage1_evaluation/deit_tiny/final_evaluation.json`), the same mapping as the current card. Matching names and counts do **not** prove identical files |
 | Project transformations | Midjourney and Wukong fakes held out of Stage 1 training; internal split stratified by label + generator, seed 42: **21,600 train / 2,400 internal validation** (`outputs/stage1/deit_tiny_full/summary.json`). Training: resize 256, RandomResizedCrop 224 (scale 0.90–1.0), horizontal flip, ImageNet normalisation; evaluation: resize 224 + normalisation (`src/datasets/tiny_genimage.py`). No file-level modification of the shards is recorded |
 | Role | **Training** (Stage 1), **model selection and threshold** (internal validation: best epoch 2, threshold 0.514108), **testing** (official 7,000 `validation` split, used only after selection: AUROC 0.9458; held-out generators 0.8740) |
 | Licence evidence | **Current upstream:** card `license: cc-by-nc-sa-4.0`. **History:** the card had **no licence field** at its first data upload (`ac112edf1dc5`, 2026-04-01) and in `3a8468160e7c`; `cc-by-nc-sa-4.0` appears from `694d6328fef1` (2026-04-02 16:20 UTC), so every revision with the 14 + 4 layout carries it. The card names an upstream original, Kaggle `yangsangtai/tiny-genimage`, whose terms have **not** been checked. The card doesn't name the source of the "Real" images |
-| Still missing, and who can supply it | ClearML file manifest and SHA-256s, creation date and any stored source note: **the owner's ClearML workspace** (`scripts/inspect_clearml_provenance.py`). The Kaggle original's terms and the real-image source: **the Kaggle/Hugging Face maintainers** |
+| Still missing, and who can supply it | The download command, URL and date: ClearML doesn't store them, so only **the owner's own notes or SageMaker history** can. The Kaggle original's terms and the real-image source: **the Kaggle/Hugging Face maintainers** |
 
 ### X-AIGD-Labeled v1.0 (ClearML `e89e43f6109e4020aac0952af699531b`)
 
@@ -43,13 +55,14 @@ Do not commit downloaded datasets, ClearML cache directories, or credentials to 
 |---|---|
 | Source (owner statement) | Downloaded by the owner from **https://huggingface.co/datasets/Coxy7/X-AIGD** (labelled splits only) and uploaded to the ClearML project **"Evidence-Based AI Image Forensics"** as this version |
 | Source (project record) | Same handover note (Hugging Face, unnamed); the code avoids the "X-AIGD unlabeled splits" |
-| Historical revision | **Missing.** Upstream has two labelled-data states: commits up to `545a11bf3255` (2026-02-08 → 2026-03-11), and from `8f012bc35e4f` (2026-03-12) onwards. The card says the 2026-03-12 change replaced `labeled_test` images "with generator `SD_3.5L-raw`" that "were mismatched with the labels". **Which state the ClearML version holds matters for any `labeled_test` result** and can only be settled with the ClearML SHA-256s |
+| ClearML record | Name `X-AIGD-Labeled`, same project, version `1.0`, completed, no parents, no external links. Created 2026-09-19 03:35:09 UTC, completed 03:43:52 UTC. Comment: "X-AIGD annotated subset for Stage-2 artifact classification and localisation. Contains labeled_train and labeled_test only." Uploaded by `register_dataset.py` from `/home/sagemaker-user/ai_image_forensics/downloads/xaigd_labeled/data/`. **2 files:** `labeled_train-00000-of-00001.parquet` 1,228,506,864 bytes, `labeled_test-00000-of-00001.parquet` 3,488,049,189 bytes; 2 zip chunks (4.71 GB) |
+| Historical revision | **Upstream data state from commit `8f012bc35e4f` (2026-03-12 11:13 UTC), the corrected labelled data, verified by hash:** both ClearML SHA-256s and sizes equal the Hub LFS SHA-256s at that commit. Four upstream commits hold these exact files (`8f012bc35e4f`, `43aa1df07caa`, `af4426646a6e`, head `92180f320305` of 2026-03-16); which one was downloaded can't be told apart. Against the earlier state (up to `545a11bf3255`), only `labeled_train` matches; `labeled_test` differs. So the ClearML `labeled_test` is the version **after** the card's 2026-03-12 fix of mismatched `SD_3.5L-raw` images. Download date: not recorded; between 2026-03-12 11:13 UTC and 2026-09-19 |
 | Current upstream (2026-12-09) | Head `92180f32030507ab54a40d6f1b88f39d6cec8178` (2026-03-16 12:24 UTC); public, not gated. `labeled_train` 918 (1 file, 1.229 GB), `labeled_test` 2,419 (1 file, 3.488 GB); also `unlabeled_train`/`unlabeled_test` (~69.8 GB, not used). Features include `image`, `generator`, `uid`, `labels`, prompts and generation parameters |
 | Contents (project record) | 918 `labeled_train` + 2,419 `labeled_test`; fields used `image`, `labels`, `uid`, `generator` (`src/datasets/xaigd.py`). The labelled splits contain **AI-generated images only**; the card says the real images are not hosted "due to third-party license restrictions" |
 | Project transformations | Labels mapped to 7 artifact categories (unknown labels ignored); polygons rasterised to masks, then pooled to 14 × 14; deterministic resize 224 + normalisation. UID-grouped split, seed 42: **780 train / 138 internal validation** |
 | Role | **Training** (Stage 2), **model selection and calibration** (138 internal-validation images: epoch 21, artifact thresholds, localisation 0.14), **testing:** `labeled_test` was evaluated only for an earlier model (`deit_forensics.pt`; results inspected during development). **No `labeled_test` result exists for the deployed `deit_region_calibrated.pt`** |
 | Licence evidence | **Current upstream:** card `license: cc-by-4.0` and "The dataset is released under the CC BY 4.0 license." The `license: cc-by-4.0` field is present in **every** upstream revision. The citation is the ICLR 2026 paper (arXiv 2601.19430). Real images (SA-1B, MSCOCO, LAION-2B-en-aesthetic, CC3M) have their own terms and **aren't used** by the labelled splits |
-| Still missing, and who can supply it | ClearML manifest, SHA-256s and creation date: **the owner's ClearML workspace**. The terms of the generators' outputs: **the X-AIGD authors / generator providers** |
+| Still missing, and who can supply it | The download command, URL and date: **the owner's own notes or SageMaker history** (not stored in ClearML). The terms of the generators' outputs: **the X-AIGD authors / generator providers** |
 
 ### Pretrained ImageNet backbone
 
@@ -84,23 +97,23 @@ Do not commit downloaded datasets, ClearML cache directories, or credentials to 
 | Composites | several of the above | `outputs/vlm/step75_category_review/category_collage.png`, `outputs/vlm/step73_evidence_region_inspection.png`, `outputs/stage2/region_visual_qa_7_categories.png`, `outputs/qa/xaigd_ground_truth_overlay.png`, `outputs/qa/stage2_predicted_evidence_comparison.png`, `outputs/qa/stage2_evidence_absolute_scale_verified.png` |
 | Screenshots | F (and A in the stale-response pair) | `docs/screenshots/after/{desktop-result,desktop-dark,compare,stale-response-fixed}.png`, `docs/screenshots/before/{desktop-result,stale-response-bug}.png`. The empty-state and mobile screenshots show no dataset image |
 
-**Source evidence:** `outputs/vlm/step75_category_review/results.json` and `outputs/improvement/step94b/audit_results.json` record a `validation_index` (0–137, matching the 138-image X-AIGD internal-validation split) and, for step 75, an `annotated_category` from the X-AIGD-derived categories. **Not recorded:** each image's X-AIGD `uid` and `generator`. They can be recovered by re-creating the seed-42 UID split from the ClearML version (or the matching upstream revision). The identification as X-AIGD images is therefore **strongly indicated, not proven**. Nothing was removed, replaced or added in this step.
+**Source evidence:** `outputs/vlm/step75_category_review/results.json` and `outputs/improvement/step94b/audit_results.json` record a `validation_index` (0–137, matching the 138-image X-AIGD internal-validation split) and, for step 75, an `annotated_category` from the X-AIGD-derived categories. **Not recorded:** each image's X-AIGD `uid` and `generator`. They can be recovered by re-creating the seed-42 UID split from the ClearML version or the hash-matched upstream `labeled_train` (identical bytes); that needs the 1.229 GB download. The identification as X-AIGD images is therefore **strongly indicated, not proven**. Nothing was removed, replaced or added in this step.
 
 ## What a robustness evaluation will need to download
 
-Nothing is downloaded yet. The only local Hugging Face cache content is ~164 KB of dataset-card files fetched for this audit.
+Nothing is downloaded yet. Local content from this audit: ~164 KB of Hugging Face dataset-card files and ~12 KB of ClearML `state` manifests (`~/.clearml/cache/`). Because the hashes match, the upstream files at the matched commits are byte-identical to the ClearML files, so either source gives the same data. ClearML can only fetch a whole version: `get_local_copy()` downloads all its chunks.
 
 | Need | Source | Size |
 |---|---|---|
-| Stage 1 test split (Tiny-GenImage `validation`, 7,000) | ClearML version `fa50f8f5…`, or the upstream revision proven to match | upstream `validation` shards **1.736 GB** (4 files). The ClearML version's size is unknown until queried; the whole version is ~8.36 GB if it matches upstream, and `get_local_copy()` fetches all of it |
-| Stage 2 internal validation (138, from X-AIGD `labeled_train`) | ClearML version `e89e43f6…` | upstream `labeled_train` **1.229 GB**; the ClearML version (both labelled splits) is ~4.72 GB if it matches upstream |
-| Optional Stage 2 `labeled_test` (2,419) | same | upstream **3.488 GB**; pick the revision that matches ClearML |
+| Stage 1 test split (Tiny-GenImage `validation`, 7,000) | ClearML version `fa50f8f5…`, or upstream `89c4fe9efd0e` (hash-matched) | upstream `validation` shards only: **1.736 GB** (4 files). ClearML: the whole version, **8.34 GB** of chunks (8.36 GB unpacked) |
+| Stage 2 internal validation (138, from X-AIGD `labeled_train`) | ClearML version `e89e43f6…`, or upstream `92180f320305` (hash-matched) | upstream `labeled_train` only: **1.229 GB**. ClearML: the whole version, **4.71 GB** of chunks (4.72 GB unpacked) |
+| Optional Stage 2 `labeled_test` (2,419) | same | upstream **3.488 GB** (post-fix state, as in ClearML) |
 | Disk | — | the parquet files plus the `datasets` Arrow cache, roughly 2× the parquet size. This Mac has ~117 GiB free |
 
 ## Open provenance questions
 
-1. **ClearML records** (creation dates, parents, file manifest and SHA-256s, any stored source note): run `scripts/inspect_clearml_provenance.py` once ClearML is configured. Compare the SHA-256s with [provenance/huggingface_revisions.json](provenance/huggingface_revisions.json). Only identical hashes show which upstream revision was uploaded.
-2. If the hashes don't match any upstream state (e.g. re-sharded or re-encoded files): the **owner's own download notes** or the upload task's code, if ClearML stored it.
+1. ~~ClearML records and hash comparison~~: done 2026-12-09 (above). Both versions match an upstream data state file for file.
+2. The exact commit within each matching set, the download date and the command: the **owner's own download notes or SageMaker history**. ClearML doesn't store them.
 3. Terms of the Kaggle original of Tiny-GenImage and of its "Real" images: **the Kaggle / Hugging Face maintainers**.
 4. Terms for generator outputs in both datasets: **the dataset authors and generator providers**.
 5. `uid` and `generator` of each committed image: re-create the seed-42 split from the ClearML version.
