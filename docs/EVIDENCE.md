@@ -415,3 +415,20 @@ During the deliberate `docker compose restart`, the 5-minute cron watchdog ran w
 | shellcheck (`healthwatch.sh`, `validate-operator.sh`), actionlint (all workflows) | clean |
 | External probe script from `uptime.yml`, run in a Linux container | Threshold 48 h: pass (`SAN=IP Address:16.178.65.23 issuer=Let's Encrypt/YE1 hours_left=135.8`). Threshold 200 h: fails as intended |
 | Free monitoring tiers | UptimeRobot free: no certificate checks or expiry alerts. Better Stack docs: "Certificate expiration alerts require a paid plan". Healthchecks.io Hobbyist: $0, 20 checks |
+
+## Heartbeat alerting activation (2026-12-09)
+
+The ping URL was entered by the owner at a hidden prompt (`heartbeat.sh set` over `ssh -t`), so it was never shown in this record, the conversation, Git or the PR.
+
+| Check | Result |
+|---|---|
+| Healthchecks.io check (created by the owner) | period 5 min, grace 10 min, email notifications |
+| `/opt/tracelens/.env` after `heartbeat.sh set` | mode 600, `ubuntu:ubuntu`, 12 lines; keys `TRACELENS_ACME_CA`, `TRACELENS_HEARTBEAT_URL`, `TRACELENS_HTTPS_BIND`, `TRACELENS_HTTP_BIND`, `TRACELENS_SITE_ADDRESS`, `TRACELENS_TAG` (all earlier settings kept) |
+| Restart needed? | No: Compose doesn't pass `.env` to the containers, and the watchdog reads it each run. Containers stayed up (43 h) |
+| Real success ping (manual watchdog run, 01:26:55 UTC) | accepted (HTTP 2xx); journal `HEARTBEAT sent success signal` |
+| URL exposure on the instance | 0 occurrences in the 24 h journal, syslog and `~/.bash_history`; curl receives it on stdin, not argv |
+| Deliberate failure (`heartbeat.sh test-fail`, 01:27:02 UTC = 12:27 AEDT) | accepted (HTTP 2xx); website `/api/ready` 200 throughout |
+| Failure email | **Received by the owner at 12:27 AEDT; dashboard showed the check down (owner-confirmed)** |
+| Recovery | Scheduled watchdog run 01:30:02 UTC `OK`; `HEARTBEAT sent success signal` 01:30:03 UTC; public `/api/ready` 200 with normal validation from the Mac |
+| Code | URL on stdin and kept out of logs; `heartbeat.sh` helper; watchdog scenarios 18/18 (including "URL not in argv or log"); shellcheck clean. Helper tested in a container with a fake URL (other settings kept, mode 600, bad input refused, no TTY refused, no echo when pasted at the prompt) |
+| External GitHub probe (`uptime.yml`) | **Pending**: runs only from `main`; not activated or tested |

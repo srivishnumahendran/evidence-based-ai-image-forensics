@@ -30,7 +30,7 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 - **`default_sni` is required.** Browsers send no SNI for IP URLs, and behind Lightsail NAT plus Docker port forwarding, Caddy only sees its container address. A local reproduction showed that without `default_sni` every handshake fails (`tlsv1 alert internal error`), and with it they succeed.
 - **Renewal** is configured to be automatic and is handled by Caddy (ACME Renewal Information, ARI, plus Caddy's own lifetime checks). Renewed certificates are hot-swapped without a restart. No cron job or Certbot is needed. **Tested only against Pebble** (Let's Encrypt's test server): Caddy 2.11.9 renewed 240 s certificates every ~2.3 min, the served serial changed, and strict verification passed throughout. **Production renewal has not been observed yet**; see "Certificate renewal: production follow-up".
 - **Persistence:** certificates and the ACME account live in the `caddy_data` volume. A restart reloads them instead of re-issuing. **Never run `docker compose down -v`** on the server: it deletes certificates and risks Let's Encrypt rate limits.
-- **Watchdog:** `healthwatch.sh` (cron, every 5 min) logs the hours left on the certificate and warns below 48 h. A certificate or TLS problem **never** restarts the app (see "Watchdog" below). Its warnings reach a person only once the heartbeat in "Alerting" is configured **and a test notification has been received**. Until then, a person has to run the check below.
+- **Watchdog:** `healthwatch.sh` (cron, every 5 min) logs the hours left on the certificate and warns below 48 h. A certificate or TLS problem **never** restarts the app (see "Watchdog" below). Since 2026-12-09 its warnings reach a person by email through the heartbeat in "Alerting" (failure email confirmed by the owner). Production renewal still needs the manual check below until it has been observed.
 - **Not used:** self-signed or staging certificates, or browser-warning bypasses. To rehearse issuance against Let's Encrypt **staging** first, set `TRACELENS_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` in `.env`. A staging certificate is **not** a successful deployment, so switch back to production and verify trust afterwards.
 
 ### Certificate renewal: production follow-up
@@ -208,17 +208,22 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
 
 | Layer | Mechanism | Covers | Cost | Status |
 |---|---|---|---|---|
-| On-host heartbeat | `healthwatch.sh` pings `TRACELENS_HEARTBEAT_URL` (Healthchecks.io free "Hobbyist" plan, 20 checks) on every OK run, or `<url>/fail` with the summary line otherwise. Healthchecks.io emails when it gets `/fail` **or when pings stop** (host down, cron broken, network cut) | app health, local HTTPS with full verification, certificate under 48 h, restart escalation, disk; silence = host/cron down | free | ⏳ code installed on the instance; **inactive until you create the check and give me the ping URL** |
+| On-host heartbeat | `healthwatch.sh` pings `TRACELENS_HEARTBEAT_URL` (Healthchecks.io free "Hobbyist" plan, 20 checks) on every OK run, or `<url>/fail` with the summary line otherwise. Healthchecks.io emails when it gets `/fail` **or when pings stop** (host down, cron broken, network cut) | app health, local HTTPS with full verification, certificate under 48 h, restart escalation, disk; silence = host/cron down | free | ✅ **Active since 2026-12-09.** Owner-confirmed: a deliberate `/fail` signal (01:27:02 UTC) produced a "down" email received at 12:27 AEDT and a down state on the dashboard; scheduled success pings resumed at 01:30:03 UTC |
 | External probe | `.github/workflows/uptime.yml`: hourly from GitHub's runners, `/api/ready` over HTTPS with normal validation, plus issuer/IP SAN and fail under 48 h left. A failed run emails the person who last changed its cron line, if Actions notifications are on | public reachability and public trust from outside AWS | free (public repository) | ⏳ **starts only once the file is on `main`** (GitHub runs schedules from the default branch only) |
 | Journal | `journalctl -t tracelens-healthwatch` | everything above | free | ✅ active, but notifies nobody |
 
 Free tiers checked 2026-12-08: UptimeRobot's free plan does not check certificates or alert on expiry; Better Stack's docs say certificate-expiration alerts need a paid plan. Neither is used.
 
-**Set up the heartbeat (owner steps):**
-1. Sign up at <https://healthchecks.io> (free) with the email address that should get alerts.
-2. *Add Check* → name `tracelens-healthwatch`, schedule **Period 5 minutes, Grace 10 minutes**. Under *Integrations* the account email is enabled by default.
-3. Send me the check's **ping URL** (`https://hc-ping.com/<uuid>`). Treat it as private: anyone holding it can mark the check up or down. I'll add it to `/opt/tracelens/.env` on the instance (mode 600, never in Git), and the next cron run starts pinging. No restart is needed.
-4. **Test:** on the instance run `curl -fsS --data-raw "TraceLens alert test" "$(grep ^TRACELENS_HEARTBEAT_URL= /opt/tracelens/.env | cut -d= -f2-)/fail"`, confirm the email arrives, then the next OK run (≤ 5 min) sends a "back up" email. Healthchecks.io's *Integrations → Test!* button also works. **Alerts count as working only after you've received that email.**
+**Heartbeat setup (done 2026-12-09) and maintenance.** The ping URL is a secret: it lives only in `/opt/tracelens/.env` (mode 600, owner `ubuntu`) as `TRACELENS_HEARTBEAT_URL`. It is never in Git, the PR, shell history, process arguments (curl reads it on stdin) or logs (the journal records only `HEARTBEAT sent success|fail signal`).
+
+| Task | Command (run in your own terminal) |
+|---|---|
+| Set or replace the URL (hidden prompt; keeps every other `.env` setting) | `ssh -t -i ~/.ssh/tracelens-lightsail ubuntu@16.178.65.23 /opt/tracelens/heartbeat.sh set` |
+| Is it configured? (never shows the URL) | `ssh -i ~/.ssh/tracelens-lightsail ubuntu@16.178.65.23 /opt/tracelens/heartbeat.sh status` |
+| Test the alert path (the website keeps running) | `… /opt/tracelens/heartbeat.sh test-fail`, confirm the email, then `… heartbeat.sh success` or wait ≤ 5 min for the watchdog |
+| Pause alerts for planned downtime | Use *Pause* on the Healthchecks.io dashboard; the `.maintenance` flag pauses restarts, not pings |
+
+If the URL is ever exposed, regenerate the check's ping URL on Healthchecks.io and run `heartbeat.sh set` again.
 
 **External probe test (after merge):** *Actions → Public uptime and certificate → Run workflow* with `simulate_failure` ticked; confirm the failure email, then run it again unticked.
 

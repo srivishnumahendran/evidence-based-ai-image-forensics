@@ -1,6 +1,6 @@
 # TraceLens — Build Status
 
-**Last updated:** 2026-12-08 (operator validation, SSH, alerting prep, research audit) · **v1.1 deployed and publicly verified at <https://16.178.65.23/>** (Let's Encrypt certificate for the IP address; no domain).
+**Last updated:** 2026-12-09 (heartbeat alerting active and tested) · **v1.1 deployed and publicly verified at <https://16.178.65.23/>** (Let's Encrypt certificate for the IP address; no domain).
 
 | Area | Status |
 |---|---|
@@ -49,7 +49,7 @@ US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** at 1.52 AUD/USD, plus ≈ A$0
 |---|---|
 | Public HTTPS from the admin Mac, normal validation | ✅ curl (system trust) and Python/certifi strict: issuer Let's Encrypt `YE1`, SAN `IP Address:16.178.65.23`, expires **2026-12-13 21:21:51 UTC (14 Dec 08:21 AEDT)**; `/api/health` and `/api/ready` 200. A mismatch seen from another tool's *proxied* environment is inconclusive (an intercepting proxy may present its own certificate or a different address) and is not evidence of an origin fault |
 | Production certificate renewal | ⏳ **Scheduled, not yet observed.** ARI window 2026-12-10 12:15–15:26 UTC; Caddy selected 14:03 UTC. **Check on 11 Dec 2026** with the commands in RUNBOOK "Certificate renewal: production follow-up". Renewal has only been *observed* on the Pebble test server |
-| Expiry/health alerts reaching a person | ⏳ **Prepared, not working yet.** The heartbeat code is on the instance and inactive until the owner creates a free Healthchecks.io check; the external GitHub probe starts once on `main`. No test notification has been received, so alerts are **not** claimed to work (RUNBOOK "Alerting") |
+| Expiry/health alerts reaching a person | ✅ **Heartbeat active and tested (2026-12-09).** Watchdog → free Healthchecks.io check (period 5 min, grace 10 min, email). Real success ping accepted; a deliberate failure signal produced a "down" email that the owner **confirmed receiving at 12:27 AEDT**, and a down state on the dashboard; scheduled success pings resumed at 01:30 UTC. ⏳ The independent external GitHub probe (`uptime.yml`) is **pending**: not active until on `main`, and not yet tested |
 | Scoped non-root AWS identity | ✅ `tracelens-operator` validated by a real sign-in on 2026-12-08 (`validate-operator.sh`: 9 passed, 0 failed); all AWS work now uses `--profile tracelens-operator`. Root MFA: owner to confirm |
 | SSH from the admin Mac | ✅ Restored 2026-12-08: port 22 rule changed from the old home IP `49.195.16.189/32` to `49.195.64.62/32` (plus Lightsail browser SSH); 80/443 unchanged; site stayed up |
 | Licensing | ❌ Not chosen; ownership unconfirmed. See [LICENSING.md](LICENSING.md) |
@@ -62,13 +62,13 @@ US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** at 1.52 AUD/USD, plus ≈ A$0
 2. The IP certificate lasts ~6 days and covers **IPv4 only**. The instance is also reachable on IPv6, where browsers would get a name-mismatch error; nobody is pointed at the IPv6 address.
 3. The watchdog restarted both containers once during the deliberate `docker compose restart` test (a race with the manual restart, logged as `RECOVER`). Fixed afterwards: restarts now need the failure to persist for 60 s, and a `.maintenance` flag pauses the watchdog during manual operations (14/14 scenario tests). The fixed script is installed on the instance.
 4. Cloud latency (warm median 2.0–2.3 s per analysis) was measured with almost no CPU burst credit on a new instance. Sustained throughput has **not** been measured; a single worker processes one analysis at a time.
-5. Production certificate renewal is unobserved (expiry 2026-12-13 21:21:51 UTC, re-checked 2026-12-08 05:25 UTC with 135.8 h left), and alerts don't reach a person until the heartbeat is configured and tested.
+5. Production certificate renewal is unobserved (expiry 2026-12-13 21:21:51 UTC; 115 h left on 2026-12-09 01:30 UTC). The heartbeat now emails on a certificate under 48 h; the external GitHub probe is still pending.
 6. No licence has been chosen, and the ownership of the research code and checkpoints is unconfirmed ([LICENSING.md](LICENSING.md)).
 
 ## Owner actions
 
 1. **11 Dec 2026:** run the renewal check (RUNBOOK "Certificate renewal: production follow-up"). If fewer than 48 h remain without renewal, follow its 5 steps; don't force issuance repeatedly.
-2. Create the free Healthchecks.io check and send me its ping URL; then confirm the test email arrives (RUNBOOK "Alerting").
+2. ✅ Done 2026-12-09: Healthchecks.io heartbeat set up and its failure email confirmed.
 3. Confirm root MFA is enabled.
 4. Make the licensing decisions in [LICENSING.md](LICENSING.md).
 5. Arrange dataset access (ClearML or a local copy) for the pending robustness evaluation ([RESEARCH_AUDIT.md](RESEARCH_AUDIT.md)).
