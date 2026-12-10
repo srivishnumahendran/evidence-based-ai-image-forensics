@@ -400,13 +400,15 @@ During the deliberate `docker compose restart`, the 5-minute cron watchdog ran w
 
 ## Closeout follow-up (2026-12-08, all AWS calls with `--profile tracelens-operator`, region ap-southeast-2)
 
+The admin's home IP addresses are shown as `<previous-admin-ip>` and `<admin-ip>` (redacted 2026-12-10; earlier Git history still contains them).
+
 | Check | Result |
 |---|---|
 | Owner's real run of `deploy/lightsail/iam/validate-operator.sh` | **9 passed, 0 failed; operator identity OK** (reported by the owner) |
 | `aws sts get-caller-identity` | `arn:aws:iam::****8125:user/tracelens-operator` |
-| Firewall before | 80, 443: `0.0.0.0/0` + `::/0`; 22: `49.195.16.189/32` + `lightsail-connect` |
-| Admin Mac public IPv4 (checkip.amazonaws.com) | `49.195.64.62`; SSH had been timing out since the home IP changed |
-| `put-instance-public-ports` (operator identity) | Succeeded. After: 80, 443 unchanged; 22: `49.195.64.62/32` + `lightsail-connect` only. `/api/ready` stayed 200 |
+| Firewall before | 80, 443: `0.0.0.0/0` + `::/0`; 22: `<previous-admin-ip>/32` + `lightsail-connect` |
+| Admin Mac public IPv4 (checkip.amazonaws.com) | `<admin-ip>`; SSH had been timing out since the home IP changed |
+| `put-instance-public-ports` (operator identity) | Succeeded. After: 80, 443 unchanged; 22: `<admin-ip>/32` + `lightsail-connect` only. `/api/ready` stayed 200 |
 | Public HTTPS, 05:25 UTC, macOS curl system trust | HTTP/2 200; SAN matched `16.178.65.23`; issuer YE1; expire date `Dec 13 21:21:51 2026 GMT` (135.8 h left); `/api/health` ok, v1.1.0, ready |
 | Containers / watchdog | `caddy` and `tracelens` up 23 h (healthy), not restarted; watchdog `OK … cert_hours_left=135 restarts_6h=0/3`. Only non-OK lines in 24 h: the 3 known race lines at 2026-12-07 06:20 UTC. No `.maintenance` flag; `caddy_data` volume present |
 | Production renewal | **Not yet observed** (expected). Caddy refreshes ARI regularly: window 2026-12-10 12:15:42–15:26:31 UTC; latest selected time 2026-12-10 14:01:43 UTC (Caddy re-randomises it inside the window) |

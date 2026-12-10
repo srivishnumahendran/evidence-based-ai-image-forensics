@@ -20,7 +20,7 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 | Instance | `tracelens-1` (`i-0dc63fb2cc7543084`), Linux/Unix, Ubuntu 24.04 LTS, bundle `small_3_2` (US$12, 2 GB, 2 vCPU, 60 GB, 1,536 GB transfer, public IPv4) |
 | Static IP | `tracelens-ip` = `16.178.65.23` |
 | SSH key | `tracelens-admin` (RSA-4096, generated locally at `~/.ssh/tracelens-lightsail`; only the public key is uploaded; fingerprint `fa:11:c3:b7:09:05:20:d4:af:90:39:5f:0b:9a:07:c3`) |
-| Firewall | TCP 80 and 443 open to everyone (IPv4 and IPv6); TCP 22 only from the admin's current IP/32 (updated 2026-12-08 from `49.195.16.189/32` to `49.195.64.62/32` after the home IP changed) plus Lightsail browser SSH (`lightsail-connect`); nothing else |
+| Firewall | TCP 80 and 443 open to everyone (IPv4 and IPv6); TCP 22 only from the admin's current IP/32 (updated 2026-12-08 from `<previous-admin-ip>/32` to `<admin-ip>/32` after the home IP changed) plus Lightsail browser SSH (`lightsail-connect`); nothing else |
 | Public URL | `https://16.178.65.23/` |
 
 ## HTTPS on a bare IP address (no domain)
