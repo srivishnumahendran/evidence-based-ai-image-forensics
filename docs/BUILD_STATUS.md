@@ -96,7 +96,10 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 - Evaluation record (RESEARCH_AUDIT.md), complete for this release. Step 1, the clean Stage 1 baseline, **reproduced on 2026-12-09** ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). Steps 2–4 are done: the protocol is fixed ([ROBUSTNESS_PROTOCOL.md](ROBUSTNESS_PROTOCOL.md)), `--perturbation` is implemented, and the **Stage 1 robustness matrix ran on 2026-12-09** (15/15 conditions; [outputs/robustness/stage1/](../outputs/robustness/stage1/README.md); findings in [REPORT_RESULTS.md](REPORT_RESULTS.md)). The **Stage 2 clean evaluation** of the deployed region model also ran on 2026-12-09: validation reproduced the record exactly, and these are the first test results ([outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md)). **Stage 2 perturbation testing and confidence intervals were not performed; they are outside this release's agreed scope.** No model, threshold or protocol was changed.
 - ✅ Wording-correction release `97334810d4ec` deployed 2026-12-10. Additional research (Stage 2 perturbations, confidence intervals, retraining) is outside this release's scope.
 - Open licence and publication questions: the seven rows in [LICENSING.md](LICENSING.md) part C (UTS ownership terms; NC/SA effect on the Stage 1 weights and the Kaggle original's terms; Tiny-GenImage real-image source; CC BY notice form for the Stage 2 weights; generator output terms for the committed images; ImageNet terms and timm revision; whether to keep redistributing the weights). No licence has been chosen.
-- External GitHub uptime probe: on `main` since 2026-12-10 03:13 UTC; **no scheduled run yet** at 03:36 UTC (GitHub can delay the first scheduled run). Confirm a successful run, then test its notification with `simulate_failure` (RUNBOOK "Alerting").
+- External GitHub uptime probe (`uptime.yml`, on `main` since 2026-12-10 03:13 UTC):
+  - **Manual runs** (2026-12-10): normal ✅, `simulate_failure` ❌ as intended (only the simulated step failed), normal ✅ ([EVIDENCE.md](EVIDENCE.md) "External uptime workflow: manual runs").
+  - **Failure-notification email:** not confirmed.
+  - **Scheduled runs:** none yet at 03:48 UTC; to be confirmed separately.
 - Root MFA confirmation (security hygiene; urgent but independent of the release).
 - IPv6 certificate coverage, sustained-capacity measurement, the single instance (Known issues).
 
@@ -107,4 +110,4 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 3. Confirm root MFA is enabled.
 4. Make the licensing decisions in [LICENSING.md](LICENSING.md).
 5. ✅ Evaluations for this release are complete ([RESEARCH_AUDIT.md](RESEARCH_AUDIT.md)); further research is outside the release scope.
-6. ✅ PR #1 merged (`a9cbe50`). Remaining: once the uptime workflow has run on schedule, test it with `simulate_failure`.
+6. ✅ PR #1 merged (`a9cbe50`); uptime workflow manual runs done. Remaining: confirm whether the failure email for run 48466902533 arrived, and that a scheduled (hourly) run succeeds.

@@ -475,3 +475,18 @@ Changes: result wording in the UI, generated report and downloaded `.txt` report
 **Certificate (read-only, 2026-12-10 03:21–03:36 UTC):** still the original certificate: serial `06601630686A70D9FBF5128A3911EC92A5EF`, valid 2026-12-07 05:21:52 → **2026-12-13 21:21:51 UTC**, 89 h left. The Caddy log since deployment of the proxy has only `got renewal info` / `updated and stored ACME renewal information` entries, and no errors. ARI window **2026-12-10 12:15:42–15:26:31 UTC**; Caddy re-selects a time on each refresh (latest log, 03:16 UTC: 14:04:38 UTC; stored certificate metadata: 14:03:03 UTC). **Automatic renewal is not yet observed**; the 11 December check stays pending. Caddy was not restarted and no issuance was forced.
 
 **External uptime workflow:** active on `main` since the merge (03:13 UTC); no scheduled run yet at 03:36 UTC.
+
+## External uptime workflow: manual runs (2026-12-10)
+
+`.github/workflows/uptime.yml` on `main` (`a9cbe50`), started manually by the owner (`workflow_dispatch`). Outcomes read from the GitHub Actions API:
+
+| Run | Started (UTC) | Input | Result | Steps |
+|---|---|---|---|---|
+| [48466766638](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/48466766638) | 03:45:20 | normal | ✅ success | readiness over HTTPS (normal validation) passed; certificate issuer / IP SAN / hours-left check passed; simulated failure skipped |
+| [48466902533](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/48466902533) | 03:46:23 | `simulate_failure` | ❌ failure (deliberate) | readiness and certificate checks passed; **only** "Simulated failure (notification test)" failed ("Process completed with exit code 1.") |
+| [48467019411](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/48467019411) | 03:47:20 | normal | ✅ success | as the first run |
+
+- **Manual runs:** the probe works from GitHub's runners, and a failing run is reported as failed.
+- **Failure-notification email:** **not confirmed.** The owner hasn't reported whether the email arrived, so delivery is not claimed.
+- **Scheduled runs:** **none yet** at 03:48 UTC, 35 minutes after the workflow reached `main` (hourly cron at :17). Scheduled-run success is recorded separately once a `schedule` run has completed.
+- **Certificate (read-only, 03:48 UTC):** unchanged. Serial `06601630…`, expiry 2026-12-13 21:21:51 UTC; renewal still pending.
