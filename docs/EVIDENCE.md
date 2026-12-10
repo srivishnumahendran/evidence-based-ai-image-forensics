@@ -487,6 +487,6 @@ Changes: result wording in the UI, generated report and downloaded `.txt` report
 | [48467019411](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/48467019411) | 03:47:20 | normal | ✅ success | as the first run |
 
 - **Manual runs:** the probe works from GitHub's runners, and a failing run is reported as failed.
-- **Failure-notification email:** **not confirmed.** The owner hasn't reported whether the email arrived, so delivery is not claimed.
+- **Failure-notification email:** **received (owner-confirmed, 2026-12-10)** for the deliberate failure run 48466902533. This covers a manually started run, so the email went to the person who started it. Delivery for a failed *scheduled* run hasn't been observed.
 - **Scheduled runs:** **none yet** at 03:48 UTC, 35 minutes after the workflow reached `main` (hourly cron at :17). Scheduled-run success is recorded separately once a `schedule` run has completed.
 - **Certificate (read-only, 03:48 UTC):** unchanged. Serial `06601630…`, expiry 2026-12-13 21:21:51 UTC; renewal still pending.
