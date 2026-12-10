@@ -432,3 +432,20 @@ The ping URL was entered by the owner at a hidden prompt (`heartbeat.sh set` ove
 | Recovery | Scheduled watchdog run 01:30:02 UTC `OK`; `HEARTBEAT sent success signal` 01:30:03 UTC; public `/api/ready` 200 with normal validation from the Mac |
 | Code | URL on stdin and kept out of logs; `heartbeat.sh` helper; watchdog scenarios 18/18 (including "URL not in argv or log"); shellcheck clean. Helper tested in a container with a fake URL (other settings kept, mode 600, bad input refused, no TTY refused, no echo when pasted at the prompt) |
 | External GitHub probe (`uptime.yml`) | **Pending**: runs only from `main`; not activated or tested |
+
+# Release candidate v1.1 + wording corrections (2026-12-10, local only, not deployed)
+
+Changes: result wording in the UI, generated report and downloaded `.txt` report (commits `450b5af`, `9733481`). Labels "Flagged as AI-generated" / "Not flagged as AI-generated" for the same rule (`ai_probability ≥ auth_threshold`); "AI-generated model score", "Category score", "Score map"; statements that scores are not calibrated probabilities, that a negative result doesn't establish authenticity, and that Stage 2 outputs don't explain Stage 1; detector sensitivity findings scoped to the evaluated data; footer link to `ATTRIBUTION.md`. Numbers, thresholds, API field names, checkpoints and model logic unchanged.
+
+| Check | Result |
+|---|---|
+| `pytest -q` (native, real checkpoints) | 142 passed (includes new `tests/test_report_wording.py`, and the CPU regression against the saved GPU baseline with legacy labels mapped) |
+| CI lint: `ruff check` / `ruff format --check` on `server api_server.py tests/test_server.py` | passed. A pre-existing import-order finding in `src/inference/evidence_quality.py` (outside CI's lint scope) was left as is |
+| Frontend `npm run lint`, `npm run build` (`tsc -b` + Vite) | passed |
+| `scripts/verify_docker.sh`, candidate `97334810d4ec` (evidence `outputs/api/docker_verify_20261210_135255`, git-ignored) | build OK; cold start: first request 200 in 1.10 s; warm start: liveness 3.6 s, ready 0.3 s later, Docker `healthy`; idle memory 340 MiB, highest sample during API checks 457 MiB of 2 GiB; API checks 31/31; CPU-only import hygiene passed; browser journey 54/54 (including axe WCAG 2.1 AA light and dark: 0 violations; "Score map" view; report wording; attribution link); request behaviour 11/11; **restart recovery**: liveness 3.7 s, ready 0.6 s later, API checks 31/31 after restart |
+| Supplementary layout check (Playwright + local Chrome, same setup as the e2e tests; script and screenshots kept outside Git because they show dataset images) | 21/21: light 390 px (not-flagged result), dark 390 px (flagged result), dark 1440 px; verdict labels, no clipped changed text, no horizontal overflow, score-map legend wording, attribution link visible. Screenshots reviewed by eye |
+| Defects found and fixed during verification | (1) the hero text and page description still said the app shows "the visual evidence behind that estimate", presenting Stage 2 as an explanation of Stage 1: reworded (`9733481`); (2) the new second Prediction paragraph had no spacing: one CSS rule added |
+| Earlier candidate `450b5af0dcd0` | also passed the full procedure (evidence `outputs/api/docker_verify_20261210_134953`); superseded by `97334810d4ec` because of the two fixes above |
+| Production and rollback | Untouched. Public `/api/health` 200 (`version 1.1.0`) and `/api/ready` 200 on 2026-12-10; deployed image `tracelens:28a5744b7923` (`sha256:4eb2b214…`) still tagged locally; its archive `tracelens-28a5744b7923.tar.gz` passes `shasum -c` |
+
+**Candidate (not deployed):** source `97334810d4ec065473439b6195d3ad6e90aff057`; image `tracelens:97334810d4ec`, ID `sha256:a3a6f68db4c9bc6e57aaebafeda996c4e9d9bfc529fc91eedd6fd10fe0bc4ac8`, label `org.opencontainers.image.revision` = that commit; archive `outputs/api/release/tracelens-97334810d4ec.tar.gz` (git-ignored), 421,025,713 bytes, SHA-256 `91701eba90be80aa47afdccec5010ef39ce20753bbbd2c9c381bead39e718ac9`. Later documentation-only commits don't change any image input.

@@ -99,7 +99,7 @@ Known limits: unseen generators, edited or recompressed photos, and images far f
 |---|---|
 | `GET /api/health` | Liveness, version, device, `vlm_enabled`, readiness state, limits |
 | `GET /api/ready` | 200 when the models are loaded and an inference has succeeded, otherwise 503 with `state` |
-| `POST /api/analyze` | `multipart/form-data`: `file` (PNG/JPEG/WebP, ≤ 20 MB, ≤ 20 MP), `include_vlm` (bool). Returns the verdict, scores, thresholds, seven artifact scores, evidence images (data URLs), report and timings. Errors: 400 undecodable/empty, 413 too large, 415 type, 429 busy or rate-limited (`Retry-After`), 500 inference failure (no internals leaked) |
+| `POST /api/analyze` | `multipart/form-data`: `file` (PNG/JPEG/WebP, ≤ 20 MB, ≤ 20 MP), `include_vlm` (bool). Returns the verdict label (`Flagged as AI-generated` or `Not flagged as AI-generated`, i.e. `ai_probability ≥ auth_threshold`; before 2026-12-10 the labels were `AI-generated` / `Authentic`), scores, thresholds, seven artifact scores, evidence images (data URLs), report and timings. Errors: 400 undecodable/empty, 413 too large, 415 type, 429 busy or rate-limited (`Retry-After`), 500 inference failure (no internals leaked) |
 
 ```bash
 curl -F file=@outputs/vlm/step78_live_crops/image_17_original.png -F include_vlm=false http://127.0.0.1:8502/api/analyze | head -c 300

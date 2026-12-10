@@ -72,6 +72,8 @@ Images with no annotated category: 13 in validation and 247 in test.
 
 ## Measured results (clean images only)
 
+Figures are rounded once, to the decimals shown, from the full-precision values in the cited result files.
+
 Measured on 2026-12-09 with the protocol fixed beforehand ([STAGE2_EVALUATION_PROTOCOL.md](STAGE2_EVALUATION_PROTOCOL.md)), using the stored thresholds unchanged. Single run, point estimates, no confidence intervals or significance tests. Full tables: [outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md).
 
 **Category prediction (image level, multi-label), at the deployed thresholds:**

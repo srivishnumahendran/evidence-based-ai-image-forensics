@@ -1,6 +1,6 @@
 # TraceLens — Build Status
 
-**Last updated:** 2026-12-09 (heartbeat alerting active and tested) · **v1.1 deployed and publicly verified at <https://16.178.65.23/>** (Let's Encrypt certificate for the IP address; no domain).
+**Last updated:** 2026-12-10 (wording-correction release candidate verified locally, not deployed; heartbeat alerting active and tested) · **v1.1 deployed and publicly verified at <https://16.178.65.23/>** (Let's Encrypt certificate for the IP address; no domain).
 
 | Area | Status |
 |---|---|
@@ -64,7 +64,19 @@ US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** at 1.52 AUD/USD, plus ≈ A$0
 4. Cloud latency (warm median 2.0–2.3 s per analysis) was measured with almost no CPU burst credit on a new instance. Sustained throughput has **not** been measured; a single worker processes one analysis at a time.
 5. Production certificate renewal is unobserved (expiry 2026-12-13 21:21:51 UTC; 115 h left on 2026-12-09 01:30 UTC). The heartbeat now emails on a certificate under 48 h; the external GitHub probe is still pending.
 6. No licence has been chosen, and the ownership of the research code and checkpoints is unconfirmed ([LICENSING.md](LICENSING.md)).
-7. The UI still has wording that the 2026-12-09 results contradict (e.g. "AI probability", "calibrated threshold", "Authentic"); the corrections are listed for a separate change and are not implemented in this documentation release.
+7. **The deployed site still shows the old result wording** ("Authentic", "AI probability", "Probability map", "calibrated threshold", "evidence behind that estimate"). The corrections are implemented and verified in the local release candidate `97334810d4ec` (below), which is **not deployed**.
+8. The README screenshots (`docs/screenshots/`) predate the wording change; they still show "Authentic"/"Probability map"-era labels. They weren't replaced because they contain dataset-derived images; regenerating them is optional follow-up.
+
+## Release candidate (2026-12-10, local only, not deployed)
+
+| Item | Value |
+|---|---|
+| Source commit | `97334810d4ec065473439b6195d3ad6e90aff057` (branch `tracelens/dev`) |
+| Image | `tracelens:97334810d4ec`, ID `sha256:a3a6f68db4c9bc6e57aaebafeda996c4e9d9bfc529fc91eedd6fd10fe0bc4ac8` |
+| Archive | `outputs/api/release/tracelens-97334810d4ec.tar.gz` (not in Git), SHA-256 `91701eba90be80aa47afdccec5010ef39ce20753bbbd2c9c381bead39e718ac9` |
+| Verification | pytest 142 passed; frontend lint + build; `verify_docker.sh` all passed (API 31/31 before and after restart, browser 54/54 incl. axe light/dark, request behaviour 11/11); layout check light/dark/390 px 21/21. Details: [EVIDENCE.md](EVIDENCE.md) "Release candidate v1.1 + wording corrections" |
+| Production | Unchanged: still `tracelens:28a5744b7923`; rollback image and archive intact |
+| Before deploying it | Merge PR #1 first: the footer link points to `ATTRIBUTION.md` on `main`, which 404s until the merge (it resolves on `tracelens/dev`). Then ship with `ship-image.sh` per the RUNBOOK |
 
 ## Release blockers vs follow-up (2026-12-09)
 
@@ -78,6 +90,8 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 **Follow-up (not release-blocking)**
 - Licence choice per layer (LICENSING.md part D); until then the default "all rights reserved" applies.
 - Evaluation record (RESEARCH_AUDIT.md), complete for this release. Step 1, the clean Stage 1 baseline, **reproduced on 2026-12-09** ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)). Steps 2–4 are done: the protocol is fixed ([ROBUSTNESS_PROTOCOL.md](ROBUSTNESS_PROTOCOL.md)), `--perturbation` is implemented, and the **Stage 1 robustness matrix ran on 2026-12-09** (15/15 conditions; [outputs/robustness/stage1/](../outputs/robustness/stage1/README.md); findings in [REPORT_RESULTS.md](REPORT_RESULTS.md)). The **Stage 2 clean evaluation** of the deployed region model also ran on 2026-12-09: validation reproduced the record exactly, and these are the first test results ([outputs/stage2_clean_evaluation/](../outputs/stage2_clean_evaluation/README.md)). **Stage 2 perturbation testing and confidence intervals were not performed; they are outside this release's agreed scope.** No model, threshold or protocol was changed.
+- **Deploy the verified wording-correction candidate** `97334810d4ec` after PR #1 is merged (not done; production still serves the old wording). Additional research (Stage 2 perturbations, confidence intervals, retraining) is outside this release's scope.
+- Open licence and publication questions: the seven rows in [LICENSING.md](LICENSING.md) part C (UTS ownership terms; NC/SA effect on the Stage 1 weights and the Kaggle original's terms; Tiny-GenImage real-image source; CC BY notice form for the Stage 2 weights; generator output terms for the committed images; ImageNet terms and timm revision; whether to keep redistributing the weights). No licence has been chosen.
 - External GitHub uptime probe: activate and test after the merge (RUNBOOK "Alerting").
 - Root MFA confirmation (security hygiene; urgent but independent of the release).
 - IPv6 certificate coverage, sustained-capacity measurement, the single instance (Known issues).

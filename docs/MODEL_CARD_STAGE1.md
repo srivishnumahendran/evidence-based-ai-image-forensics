@@ -50,11 +50,13 @@ Source: Tiny-GenImage (`TheKernel01/Tiny-GenImage`, via ClearML version `fa50f8f
 
 ## Measured results
 
+Figures are rounded once, to the decimals shown, from the full-precision values in the cited result files.
+
 ### Clean data
 
 | Split | AUROC | Accuracy | Recall (fake) | Real-image FPR | Source |
 |---|---:|---:|---:|---:|---|
-| Internal validation (selection; optimistic) | 0.9725 | 0.9188 | 0.909 | 7.4 % | checkpoint `val_metrics`, `outputs/stage1/deit_tiny_full/summary.json` |
+| Internal validation (selection; optimistic) | 0.9725 | 0.9187 | 0.909 | 7.4 % | checkpoint `val_metrics`, `outputs/stage1/deit_tiny_full/summary.json` |
 | Evaluation, overall (7,000) | 0.9458 | 0.8766 | 0.832 | 7.9 % | `outputs/stage1_evaluation/deit_tiny/final_evaluation.json`; reproduced on CPU 2026-12-09 ([outputs/baseline_reproduction/](../outputs/baseline_reproduction/README.md)) |
 | Evaluation, seen generators (6,000) | 0.9745 | 0.9163 | 0.910 | 7.9 % | same |
 | Evaluation, held-out generators (4,500) | 0.8740 | 0.8580 | 0.638 | 7.9 % | same |

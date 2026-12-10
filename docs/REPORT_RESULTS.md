@@ -38,7 +38,7 @@ Internal training 21,600 images; internal validation 2,400. Generator IDs 4 (Mid
 | Condition | Overall AUROC (Δ abs) | Held-out AUROC (Δ abs) | Real-image FPR % (Δ pp) |
 |---|---|---|---|
 | `clean` | 0.9458 | 0.8740 | 7.9 |
-| `jpeg_q90` | 0.8433 (−0.103) | 0.8027 (−0.071) | 8.1 (+0.2) |
+| `jpeg_q90` | 0.8433 (−0.102) | 0.8027 (−0.071) | 8.1 (+0.2) |
 | `jpeg_q70` | 0.7488 (−0.197) | 0.7709 (−0.103) | 5.7 (−2.2) |
 | `jpeg_q50` | 0.6924 (−0.253) | 0.7368 (−0.137) | 3.0 (−4.9) |
 | `resize_max256` | 0.9540 (+0.008) | 0.8897 (+0.016) | 5.4 (−2.5) |
@@ -53,12 +53,12 @@ Internal training 21,600 images; internal validation 2,400. Generator IDs 4 (Mid
 | `brightness_x0.7` | 0.9305 (−0.015) | 0.8537 (−0.020) | 16.8 (+8.9) |
 | `brightness_x1.3` | 0.9327 (−0.013) | 0.8443 (−0.030) | 5.1 (−2.8) |
 
-Δ AUROC is an absolute difference from `clean`; rate changes are percentage points (pp). The real-image false-positive rate is over the same 3,500 real images in every subset.
+Δ AUROC is an absolute difference from `clean`; rate changes are percentage points (pp). **Rounding convention (all results documents):** each figure is rounded once, to the number of decimals shown, from the full-precision value in the saved JSON/CSV result file (Python formatting of the stored value); figures are never re-rounded from already-rounded text. Two deltas in an earlier version of this section were re-rounded and were corrected on 2026-12-10 (`jpeg_q90` −0.103 → −0.102; seen-generator Δ under noise σ 0.05 −0.052 → −0.051). The real-image false-positive rate is over the same 3,500 real images in every subset.
 
 **Observed findings (descriptive, single run, no significance testing)**
-1. **JPEG recompression causes the largest consistent drop in ranking quality** (overall AUROC −0.103 at quality 90, −0.253 at quality 50). At the fixed threshold it pushes fakes towards "real": overall recall falls from 83.2 % to 24.9 % at q50, while the real-image FPR *falls* to 3.0 %. BigGAN detection falls from 97.2 % to 29.2 % already at q90.
+1. **JPEG recompression causes the largest consistent drop in ranking quality** (overall AUROC −0.102 at quality 90, −0.253 at quality 50). At the fixed threshold it pushes fakes towards "real": overall recall falls from 83.2 % to 24.9 % at q50, while the real-image FPR *falls* to 3.0 %. BigGAN detection falls from 97.2 % to 29.2 % already at q90.
 2. **Strong downscaling (longest edge ≤ 128 px) and blur radius 2 push real images towards "fake".** The real-image FPR is 84.1 % at 128 px, 96.8 % at 64 px and 90.9 % at blur r2.0, so at the fixed threshold almost everything is flagged. Held-out AUROC under blur r2.0 is 0.438, **below 0.5**: held-out fakes then rank, on average, as *less* fake than the blurred real images.
-3. **Noise hurts held-out generators far more than seen ones.** At σ 0.05, held-out AUROC changes by −0.247 versus −0.052 for seen generators. Midjourney detection falls from 56.0 % to 11.2 %.
+3. **Noise hurts held-out generators far more than seen ones.** At σ 0.05, held-out AUROC changes by −0.247 versus −0.051 for seen generators. Midjourney detection falls from 56.0 % to 11.2 %.
 4. **Mild conditions change AUROC little but shift the operating point.** Brightness ×0.7 changes overall AUROC by −0.015 but raises the real-image FPR from 7.9 % to 16.8 %. Blur r1.0 changes overall AUROC by +0.004 with FPR +3.0 pp.
 5. **Small improvements:** `resize_max256` (+0.008 overall, +0.016 held-out AUROC) and `blur_r0.5` (+0.007, +0.019). They are small and shouldn't be read as genuine gains; in particular, `resize_max256` leaves ADM, BigGAN, GLIDE and VQDM images untouched while shrinking real, SD15, Wukong and Midjourney images.
 
