@@ -1,6 +1,6 @@
 # TraceLens on Amazon Lightsail: runbook
 
-**Status (2026-12-07): deployed and publicly verified at <https://16.178.65.23/>.** Release `28a5744b7923` (image `sha256:4eb2b214…5fde`). Resource IDs, provenance and costs are also in [docs/BUILD_STATUS.md](../../docs/BUILD_STATUS.md); test results in [docs/EVIDENCE.md](../../docs/EVIDENCE.md).
+**Status (2026-12-10): release `97334810d4ec` deployed at <https://16.178.65.23/>** (image `sha256:a3a6f68d…4ac8`, deployed 2026-12-10 03:34 UTC, public smoke checks passed). Rollback image `tracelens:28a5744b7923` (`sha256:4eb2b214…5fde`, first verified 2026-12-07) is still loaded on the instance. Closeout summary: [docs/COMPLETION_RECORD.md](../../docs/COMPLETION_RECORD.md). Resource IDs, provenance and costs are also in [docs/BUILD_STATUS.md](../../docs/BUILD_STATUS.md); test results in [docs/EVIDENCE.md](../../docs/EVIDENCE.md).
 
 ## Architecture
 
@@ -190,7 +190,7 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
 | Restart | `touch .maintenance && docker compose restart; rm -f .maintenance` (the flag stops the watchdog "recovering" containers you are restarting; containers also restart on crash/reboot: `restart: unless-stopped`, Docker enabled at boot) |
 | Release a new version | On the Mac: commit → `docker compose build` → `bash scripts/verify_docker.sh` → `bash deploy/lightsail/ship-image.sh $IP` |
 | Roll back | `releases.log` lists previous tags. `touch .maintenance; sed -i 's/^TRACELENS_TAG=.*/TRACELENS_TAG=<previous tag>/' .env; docker compose up -d; rm -f .maintenance` (older images stay loaded until pruned). For the first release there is no earlier image: roll back by shipping an earlier verified archive with `RELEASE=<tag> bash deploy/lightsail/ship-image.sh 16.178.65.23` |
-| Disk clean-up | `docker image prune -a --filter until=168h` (keeps the running image) |
+| Disk clean-up | `docker image prune -a --filter until=168h` keeps the running image but **also deletes the tagged rollback image** once it is a week old. Prefer `docker image prune` (untagged images only) unless the disk is short; the watchdog logs disk use. If the rollback image is removed, its archive remains on the Mac |
 | Your home IP changed (SSH refused) | Re-run `bash deploy/lightsail/provision.sh --apply` (it updates the SSH rule to your current IP), or use the Lightsail console's browser SSH |
 
 ### Watchdog (`healthwatch.sh`, cron every 5 min, logs to `journalctl -t tracelens-healthwatch`)
@@ -243,7 +243,7 @@ aws lightsail get-instance-snapshots --region ap-southeast-2 --query 'instanceSn
 ## Known limits
 
 - The certificate covers the IPv4 address only. The instance also has a public IPv6 address (`2406:da1c:1a85:1600:a911:a26:d998:b25f`), which would show a name-mismatch error; only the IPv4 URL is published.
-- AWS operations so far used the root user via `aws login`. Create an IAM identity with Lightsail-only permissions before routine use.
+- The initial deployment used the root user via `aws login`. Since 2026-12-08, operations use the scoped `tracelens-operator` identity (`--profile tracelens-operator`).
 
 - Single instance and a single worker: there is no redundancy, and analyses run one at a time. At most 2 can be in flight (running + queued); anything more gets 429. Each client is limited to 20 analyses per minute.
 - Uploads are held only for the request (in memory, or a temporary file over 1 MB that is deleted afterwards) and are not stored. Caddy and app access logs contain client IPs and paths, and they rotate.

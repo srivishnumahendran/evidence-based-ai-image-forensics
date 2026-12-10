@@ -490,3 +490,19 @@ Changes: result wording in the UI, generated report and downloaded `.txt` report
 - **Failure-notification email:** **received (owner-confirmed, 2026-12-10)** for the deliberate failure run 48466902533. This covers a manually started run, so the email went to the person who started it. Delivery for a failed *scheduled* run hasn't been observed.
 - **Scheduled runs:** **none yet** at 03:48 UTC, 35 minutes after the workflow reached `main` (hourly cron at :17). Scheduled-run success is recorded separately once a `schedule` run has completed.
 - **Certificate (read-only, 03:48 UTC):** unchanged. Serial `06601630…`, expiry 2026-12-13 21:21:51 UTC; renewal still pending.
+
+# Closeout checks (2026-12-10, read-only)
+
+Nothing was restarted, redeployed or forced. Summary: [COMPLETION_RECORD.md](COMPLETION_RECORD.md).
+
+| Check | Result |
+|---|---|
+| `main` | `92f95f06d6af` (PR #2 squash, merged 04:02:18 UTC); CI run 48468907409 passed (frontend, backend, deployment scripts, container) |
+| Branch preservation | Content comparison, not ancestry. `tracelens/dev` tip `033804b` (PR #1 head) has files identical to `a9cbe50`. `tracelens/deploy-97334810d4ec` tip `8e69ff1` (PR #2 head) has files identical to `92f95f0`. Both branches were then deleted locally and on GitHub |
+| Readiness (04:09 UTC) | `https://16.178.65.23/api/ready` → `ready:true`; `/` 200; normal TLS validation |
+| Running identity | `tracelens:97334810d4ec`, image `sha256:a3a6f68d…4ac8`, healthy, started 03:34:05 UTC, 0 restarts. Caddy started 2026-12-07 06:26:41 UTC, 0 restarts |
+| Watchdog | 04:00 and 04:05 UTC: `OK … cert_hours_left=89 restarts_6h=0/3`, each followed by "HEARTBEAT sent success signal" |
+| Rollback | `tracelens:28a5744b7923` (`4eb2b214572d`) still loaded on the instance. On the Mac, archives `tracelens-97334810d4ec.tar.gz` and `tracelens-28a5744b7923.tar.gz` pass `shasum -c` |
+| Checkpoints | SHA-256 `40a30bf1…8127` (Stage 1) and `e34135ce…c5fc` (Stage 2), unchanged |
+| Uptime workflow, **scheduled** | **No run with event `schedule` yet** (checked once at 04:08 UTC, then every 2 minutes from 04:09 to 05:05 UTC, last at 05:05:41 UTC). This spans the 04:17 UTC cron slot. The workflow is `active` at `.github/workflows/uptime.yml` on the default branch `main` (since 03:13 UTC), the repository is public and not archived, and the same file ran manually three times. GitHub can delay or skip scheduled runs, especially soon after a workflow is added; no configuration defect was found, so nothing was changed. The manual runs (above) do not prove scheduling |
+| Certificate (04:03 and 05:05 UTC) | Still serial `06601630686A70D9FBF5128A3911EC92A5EF`, expiry 2026-12-13 21:21:51 UTC. Caddy log: renewal info fetched 03:16:42 UTC; window 12:15:42–15:26:31 UTC; selected 14:04:38 UTC (11 Dec 01:04 AEDT); next recheck after 10:14:44 UTC; no errors. **Production renewal not yet due, so not observed** |

@@ -1,6 +1,6 @@
 # TraceLens — Build Status
 
-**Last updated:** 2026-12-10 (release `97334810d4ec` with corrected result wording deployed and smoke-checked; PR #1 merged as `a9cbe50`) · **v1.1 deployed and publicly verified at <https://16.178.65.23/>** (Let's Encrypt certificate for the IP address; no domain).
+**Last updated:** 2026-12-10 closeout (release `97334810d4ec` deployed; PRs #1 and #2 merged, `main` at `92f95f0`; technical status **PENDING** two scheduled observations: a scheduled uptime run and the first production certificate renewal; see [COMPLETION_RECORD.md](COMPLETION_RECORD.md)) · **v1.1 deployed and publicly verified at <https://16.178.65.23/>** (Let's Encrypt certificate for the IP address; no domain).
 
 | Area | Status |
 |---|---|
@@ -11,6 +11,7 @@
 | M4: Lightsail provisioning (Sydney) | ✅ `tracelens-1` + static IP `16.178.65.23` |
 | M4: public verification with normal certificate validation | ✅ `tests/e2e/verify_public.sh 16.178.65.23` → ALL PASSED (2026-12-07 17:20 AEDT, release `28a5744b7923`) |
 | Release `97334810d4ec` (corrected result wording) | ✅ deployed 2026-12-10 03:34 UTC with `ship-image.sh`; bounded public smoke checks passed (API 31/31, browser 54/54); see below |
+| Documentation PR #2 | ✅ squash-merged into `main` as `92f95f0` (2026-12-10 04:02 UTC); CI on `main` passed. Branches `tracelens/dev` and `tracelens/deploy-97334810d4ec` deleted after content comparison showed both fully preserved in `main` |
 
 Details: [EVIDENCE.md](EVIDENCE.md) · Operations, rollback, teardown: [deploy/lightsail/RUNBOOK.md](../deploy/lightsail/RUNBOOK.md) · Study list: [LEARNING_BACKLOG.md](LEARNING_BACKLOG.md)
 
@@ -52,9 +53,9 @@ US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** at 1.52 AUD/USD, plus ≈ A$0
 | Item | Status |
 |---|---|
 | Public HTTPS from the admin Mac, normal validation | ✅ curl (system trust) and Python/certifi strict: issuer Let's Encrypt `YE1`, SAN `IP Address:16.178.65.23`, expires **2026-12-13 21:21:51 UTC (14 Dec 08:21 AEDT)**; `/api/health` and `/api/ready` 200. A mismatch seen from another tool's *proxied* environment is inconclusive (an intercepting proxy may present its own certificate or a different address) and is not evidence of an origin fault |
-| Production certificate renewal | ⏳ **Scheduled, not yet observed** (re-checked 2026-12-10 03:36 UTC: same certificate, serial `06601630…`, expiry 2026-12-13 21:21:51 UTC; Caddy log shows only ARI refreshes, no errors). ARI window 2026-12-10 12:15–15:26 UTC; Caddy's latest selection about 14:04 UTC. **Check on 11 Dec 2026** with the commands in RUNBOOK "Certificate renewal: production follow-up". Renewal has only been *observed* on the Pebble test server |
-| Expiry/health alerts reaching a person | ✅ **Heartbeat active and tested (2026-12-09).** Watchdog → free Healthchecks.io check (period 5 min, grace 10 min, email). Real success ping accepted; a deliberate failure signal produced a "down" email that the owner **confirmed receiving at 12:27 AEDT**, and a down state on the dashboard; scheduled success pings resumed at 01:30 UTC. External GitHub probe (`uptime.yml`): on `main` since 2026-12-10. Manual runs passed, a deliberate failure run failed as intended, and its failure email was **confirmed received by the owner**. ⏳ No scheduled run yet |
-| Scoped non-root AWS identity | ✅ `tracelens-operator` validated by a real sign-in on 2026-12-08 (`validate-operator.sh`: 9 passed, 0 failed); all AWS work now uses `--profile tracelens-operator`. Root MFA: owner to confirm |
+| Production certificate renewal | ⏳ **Scheduled, not yet observed** (re-checked 2026-12-10 04:03 UTC: same certificate, serial `06601630…`, expiry 2026-12-13 21:21:51 UTC; Caddy log shows only ARI refreshes, no errors). ARI window 2026-12-10 12:15–15:26 UTC; Caddy's latest selection 14:04:38 UTC (11 Dec 01:04 AEDT), from its renewal-info fetch at 03:16:42 UTC. **Check on 11 Dec 2026** with the commands in RUNBOOK "Certificate renewal: production follow-up". Renewal has only been *observed* on the Pebble test server |
+| Expiry/health alerts reaching a person | ✅ **Heartbeat active and tested (2026-12-09).** Watchdog → free Healthchecks.io check (period 5 min, grace 10 min, email). Real success ping accepted; a deliberate failure signal produced a "down" email that the owner **confirmed receiving at 12:27 AEDT**, and a down state on the dashboard; scheduled success pings resumed at 01:30 UTC. External GitHub probe (`uptime.yml`): on `main` since 2026-12-10. Manual runs passed, a deliberate failure run failed as intended, and its failure email was **confirmed received by the owner**. ⏳ No run with event `schedule` observed yet (checked 2026-12-10; workflow `active` on the default branch) |
+| Scoped non-root AWS identity | ✅ `tracelens-operator` validated by a real sign-in on 2026-12-08 (`validate-operator.sh`: 9 passed, 0 failed); all AWS work now uses `--profile tracelens-operator`. Root MFA: excluded from this closeout at the owner's request |
 | SSH from the admin Mac | ✅ Restored 2026-12-08 and again 2026-12-10 (the home IP changed both times): only the port 22 source was replaced with the admin's current IPv4 /32, plus Lightsail browser SSH; 80/443 rules unchanged; SSH is never open to everyone |
 | Licensing | ❌ No licence chosen; ownership under the UTS 32040 terms unconfirmed. Upstream licence statements verified at the matched revisions and attribution added ([ATTRIBUTION.md](../ATTRIBUTION.md)) on 2026-12-09; open questions in [LICENSING.md](LICENSING.md) part C |
 | Watchdog | Safeguards unchanged. The 2 restarts recorded by the test race were left to expire from the 6 h budget (not reset) |
@@ -66,10 +67,10 @@ US$12.00 + 10% GST = US$13.20 ≈ **A$20.1/month** at 1.52 AUD/USD, plus ≈ A$0
 2. The IP certificate lasts ~6 days and covers **IPv4 only**. The instance is also reachable on IPv6, where browsers would get a name-mismatch error; nobody is pointed at the IPv6 address.
 3. The watchdog restarted both containers once during the deliberate `docker compose restart` test (a race with the manual restart, logged as `RECOVER`). Fixed afterwards: restarts now need the failure to persist for 60 s, and a `.maintenance` flag pauses the watchdog during manual operations (14/14 scenario tests). The fixed script is installed on the instance.
 4. Cloud latency (warm median 2.0–2.3 s per analysis) was measured with almost no CPU burst credit on a new instance. Sustained throughput has **not** been measured; a single worker processes one analysis at a time.
-5. Production certificate renewal is unobserved (expiry 2026-12-13 21:21:51 UTC; 115 h left on 2026-12-09 01:30 UTC). The heartbeat now emails on a certificate under 48 h; the external GitHub probe is still pending.
+5. Production certificate renewal is unobserved (expiry 2026-12-13 21:21:51 UTC; 115 h left on 2026-12-09 01:30 UTC). The watchdog heartbeat emails on a certificate under 48 h, and the external GitHub probe fails under 48 h (its scheduled runs aren't yet observed).
 6. No licence has been chosen, and the ownership of the research code and checkpoints is unconfirmed ([LICENSING.md](LICENSING.md)).
 7. ✅ Resolved 2026-12-10: the corrected result wording is deployed with release `97334810d4ec` and confirmed in the served bundle.
-8. The README screenshots (`docs/screenshots/`) predate the wording change; they still show "Authentic"/"Probability map"-era labels. They weren't replaced because they contain dataset-derived images; regenerating them is optional follow-up.
+8. The README screenshots (`docs/screenshots/`) predate the wording change; they still show "Authentic"/"Probability map"-era labels. They weren't replaced because they contain dataset-derived images. Since the 2026-12-10 closeout the README labels them as historical; regenerating them is excluded from this release.
 
 ## Release `97334810d4ec` (verified locally 2026-12-10, deployed 2026-12-10 03:34 UTC)
 
@@ -99,15 +100,15 @@ Merging PR #1 doesn't newly publish anything: the repository is public, and the 
 - External GitHub uptime probe (`uptime.yml`, on `main` since 2026-12-10 03:13 UTC):
   - **Manual runs** (2026-12-10): normal ✅, `simulate_failure` ❌ as intended (only the simulated step failed), normal ✅ ([EVIDENCE.md](EVIDENCE.md) "External uptime workflow: manual runs").
   - **Failure-notification email:** received (owner-confirmed) for the deliberate failure run 48466902533.
-  - **Scheduled runs:** none yet at 03:48 UTC; to be confirmed separately.
-- Root MFA confirmation (security hygiene; urgent but independent of the release).
+  - **Scheduled runs:** none observed yet in the closeout checks (EVIDENCE.md "Closeout checks"); to be confirmed separately.
+- Root MFA confirmation: excluded from this closeout at the owner's request (security hygiene, independent of the release).
 - IPv6 certificate coverage, sustained-capacity measurement, the single instance (Known issues).
 
 ## Owner actions
 
 1. **11 Dec 2026:** run the renewal check (RUNBOOK "Certificate renewal: production follow-up"). If fewer than 48 h remain without renewal, follow its 5 steps; don't force issuance repeatedly.
 2. ✅ Done 2026-12-09: Healthchecks.io heartbeat set up and its failure email confirmed.
-3. Confirm root MFA is enabled.
+3. Root MFA: excluded from this closeout at the owner's request.
 4. Make the licensing decisions in [LICENSING.md](LICENSING.md).
 5. ✅ Evaluations for this release are complete ([RESEARCH_AUDIT.md](RESEARCH_AUDIT.md)); further research is outside the release scope.
-6. ✅ PR #1 merged (`a9cbe50`); uptime workflow manual runs done. Failure email for run 48466902533 confirmed received. Remaining: confirm that a scheduled (hourly) run succeeds.
+6. ✅ PR #1 merged (`a9cbe50`); uptime workflow manual runs done. Failure email for run 48466902533 confirmed received. Remaining: confirm that a run with event `schedule` succeeds (Actions tab, filter `event:schedule`).
