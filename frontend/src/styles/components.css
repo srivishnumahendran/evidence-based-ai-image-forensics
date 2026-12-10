@@ -772,6 +772,10 @@
   font-size: var(--text-sm);
 }
 
+.method-grid p + p {
+  margin-top: var(--space-2);
+}
+
 .method-notes {
   display: grid;
   gap: var(--space-2);

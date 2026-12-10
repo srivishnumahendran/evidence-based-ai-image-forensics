@@ -48,8 +48,8 @@ export default function App() {
       <main className="main">
         <section className="intro" aria-labelledby="page-title">
           <h1 id="page-title">Look closer at how an image was made</h1>
-          <p>TraceLens estimates whether an image is AI-generated and shows the visual evidence behind that estimate,
-            so you can judge it yourself. It is a research prototype: treat the output as a lead, not proof.</p>
+          <p>TraceLens estimates whether an image is AI-generated and, from a separate model, shows candidate visual
+            evidence you can inspect yourself. It is a research prototype: treat the output as a lead, not proof.</p>
         </section>
 
         <div className="workspace" id="analyse">
