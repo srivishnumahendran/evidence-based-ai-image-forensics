@@ -1,0 +1,288 @@
+{
+  "protocol": "docs/STAGE2_EVALUATION_PROTOCOL.md (commit 91c4774, fixed before inference)",
+  "code_commit": "2b37b18",
+  "checkpoint": {
+    "path": "checkpoints/deit_region_calibrated.pt",
+    "sha256": "e34135cec2b346050e9c35831e121566318af95969dfdd200d89974045dbc5fc",
+    "model_type": "deit_forensics_spatial",
+    "artifact_thresholds": [
+      0.5299999999999999,
+      0.15999999999999998,
+      0.5299999999999999,
+      0.82,
+      0.13,
+      0.57,
+      0.19999999999999996
+    ],
+    "localization_threshold": 0.14
+  },
+  "dataset": {
+    "repo": "Coxy7/X-AIGD",
+    "revision": "8f012bc35e4fecdff0566613f16953f1b7e3394a",
+    "files": [
+      {
+        "path": "data/labeled_train-00000-of-00001.parquet",
+        "size": 1228506864,
+        "sha256": "e2237b34c1e0dd80b5012d1db28c5580eaccdb350978248652569f07bcde5710",
+        "recomputed_match": true
+      },
+      {
+        "path": "data/labeled_test-00000-of-00001.parquet",
+        "size": 3488049189,
+        "sha256": "f86630ae51ef1103de204c879ad74d70bacaeca258489f2c32102851344a5c75",
+        "recomputed_match": true
+      }
+    ]
+  },
+  "environment": {
+    "python": "3.12.7",
+    "os": "macOS 15.7.9 x86_64, CPU",
+    "torch": "2.2.2",
+    "torchvision": "0.17.2",
+    "timm": "1.0.3",
+    "numpy": "1.26.4",
+    "datasets": "4.2.0",
+    "pyarrow": "21.0.0",
+    "scikit-learn": "1.9.1",
+    "Pillow": "11.3.0"
+  },
+  "runs": {
+    "val": {
+      "started_utc": "2026-12-09T05:56:34Z",
+      "ended_utc": "2026-12-09T05:57:18Z",
+      "wall_seconds": 44.45,
+      "samples": 138,
+      "exit_code": 0
+    },
+    "test": {
+      "started_utc": "2026-12-09T05:57:41Z",
+      "ended_utc": "2026-12-09T05:59:50Z",
+      "wall_seconds": 128.12,
+      "samples": 2419,
+      "exit_code": 0
+    },
+    "command": "HF_DATASETS_CACHE=~/tracelens-eval/hf-datasets-cache HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 ~/tracelens-eval/venv/bin/python -m src.evaluation.evaluate_evidence --checkpoint checkpoints/deit_region_calibrated.pt --dataset-local-dir ~/tracelens-eval/data/xaigd_8f012bc35e4f --hf-cache-dir ~/tracelens-eval/hf-datasets-cache --split {val|test} --batch-size 16 --num-workers 4 --predictions-out ~/tracelens-eval/stage2_predictions/{val|test}.npz --results-dir outputs/stage2_clean_evaluation/{val|test}"
+  },
+  "validation_vs_history": {
+    "source": "outputs/stage2/deit_region_full/history.csv epoch 21 (same weights); region_threshold_calibration.json; region_per_category_validation.json",
+    "primary": [
+      {
+        "metric": "global_spatial_ap",
+        "measured": 0.22571630288569072,
+        "historical": 0.2257163422552029,
+        "difference": -3.936951217808904e-08,
+        "tolerance": 0.002,
+        "exact_1e-6": true
+      },
+      {
+        "metric": "pointing_accuracy",
+        "measured": 0.40458015267175573,
+        "historical": 0.40458015267175573,
+        "difference": 0.0,
+        "tolerance": 0.003816793893129771,
+        "exact_1e-6": true
+      },
+      {
+        "metric": "artifact_macro_f1_at_0.5",
+        "measured": 0.4449381677069454,
+        "historical": 0.4449381677069454,
+        "difference": 0.0,
+        "tolerance": 0.01,
+        "exact_1e-6": true
+      },
+      {
+        "metric": "artifact_micro_f1_at_0.5",
+        "measured": 0.6164874551971327,
+        "historical": 0.6164874551971327,
+        "difference": 0.0,
+        "tolerance": 0.005,
+        "exact_1e-6": true
+      },
+      {
+        "metric": "localization_mean_iou_at_0.5",
+        "measured": 0.01668579561170531,
+        "historical": 0.01668579561170531,
+        "difference": 0.0,
+        "tolerance": 0.002,
+        "exact_1e-6": true
+      },
+      {
+        "metric": "localization_mean_pixel_f1_at_0.5",
+        "measured": 0.026739202408627143,
+        "historical": 0.026739202408627143,
+        "difference": 0.0,
+        "tolerance": 0.002,
+        "exact_1e-6": true
+      }
+    ],
+    "verdict": "EXACT",
+    "secondary_calibrated_f1": {
+      "low-level-edge_shape": {
+        "measured": 0.8526315789473684,
+        "historical": 0.8526315789473684
+      },
+      "low-level-texture": {
+        "measured": 0.5308641975308642,
+        "historical": 0.5308641975308642
+      },
+      "low-level-color": {
+        "measured": 0.23529411764705882,
+        "historical": 0.23529411764705882
+      },
+      "low-level-symbol": {
+        "measured": 0.8421052631578947,
+        "historical": 0.8421052631578947
+      },
+      "high-level-semantics": {
+        "measured": 0.6633165829145728,
+        "historical": 0.6633165829145728
+      },
+      "cognitive-level-commonsense": {
+        "measured": 0.25,
+        "historical": 0.25
+      },
+      "cognitive-level-physics": {
+        "measured": 0.22727272727272727,
+        "historical": 0.22727272727272727
+      }
+    },
+    "per_category_at_0_5": {
+      "low-level-edge_shape": {
+        "f1": [
+          0.845360824742268,
+          0.845360824742268
+        ],
+        "spatial_ap": [
+          0.3597136097905403,
+          0.35971341975266324
+        ],
+        "pointing": [
+          0.45054945054945056,
+          0.45054945054945056
+        ],
+        "present_artifact_ap_reconstructed": [
+          0.44846185059586746,
+          0.41813701429763106
+        ]
+      },
+      "low-level-texture": {
+        "f1": [
+          0.42,
+          0.42
+        ],
+        "spatial_ap": [
+          0.08609407211560409,
+          0.08609411913391402
+        ],
+        "pointing": [
+          0.3023255813953488,
+          0.3023255813953488
+        ],
+        "present_artifact_ap_reconstructed": [
+          0.25816959648511967,
+          0.27864257914635887
+        ]
+      },
+      "low-level-color": {
+        "f1": [
+          0.2222222222222222,
+          0.2222222222222222
+        ],
+        "spatial_ap": [
+          0.024113735826102267,
+          0.02411367626835384
+        ],
+        "pointing": [
+          0.2857142857142857,
+          0.2857142857142857
+        ],
+        "present_artifact_ap_reconstructed": [
+          0.45626198825869657,
+          0.3982863899354768
+        ]
+      },
+      "low-level-symbol": {
+        "f1": [
+          0.7222222222222222,
+          0.7222222222222222
+        ],
+        "spatial_ap": [
+          0.2329996686726848,
+          0.23300041630994717
+        ],
+        "pointing": [
+          0.53125,
+          0.53125
+        ],
+        "present_artifact_ap_reconstructed": [
+          0.35359145061184744,
+          0.4243157300632152
+        ]
+      },
+      "high-level-semantics": {
+        "f1": [
+          0.5873015873015873,
+          0.5873015873015873
+        ],
+        "spatial_ap": [
+          0.1908930533070555,
+          0.19089291398837344
+        ],
+        "pointing": [
+          0.43283582089552236,
+          0.43283582089552236
+        ],
+        "present_artifact_ap_reconstructed": [
+          0.3403691047306519,
+          0.40176546022340504
+        ]
+      },
+      "cognitive-level-commonsense": {
+        "f1": [
+          0.2222222222222222,
+          0.2222222222222222
+        ],
+        "spatial_ap": [
+          0.009673964231289172,
+          0.009673977730813021
+        ],
+        "pointing": [
+          0.15384615384615385,
+          0.15384615384615385
+        ],
+        "present_artifact_ap_reconstructed": [
+          0.11470044439628664,
+          0.17784641529727538
+        ]
+      },
+      "cognitive-level-physics": {
+        "f1": [
+          0.09523809523809523,
+          0.09523809523809523
+        ],
+        "spatial_ap": [
+          0.006987640314089348,
+          0.006987643239297026
+        ],
+        "pointing": [
+          0.2222222222222222,
+          0.2222222222222222
+        ],
+        "present_artifact_ap_reconstructed": [
+          0.09723863665372104,
+          0.16428328118263233
+        ]
+      }
+    },
+    "exploratory": {
+      "pooled_cells_at_0.10_and_0.14": "identical to region_comparison/calibration records to all stored digits: reconstruction confirmed",
+      "present_artifact_ap": {
+        "measured_reconstruction": 0.36662845603860417,
+        "historical": 0.3706375803833034,
+        "note": "does not match overall or per category; the historical definition is not in the repository. Reported as definition uncertainty; not adjusted after seeing results."
+      }
+    }
+  },
+  "test_historical_baseline": "none exists for this checkpoint; no comparison made",
+  "path_redaction": "checkpoint made repo-relative and the home directory in dataset_root replaced with '~' after the run; no metric was edited"
+}

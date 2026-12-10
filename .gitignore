@@ -1,67 +1,49 @@
+# ---- Python / tooling caches ----
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
-.DS_Store
-.env
-.venv/
-venv/
-
-data/*
-!data/README.md
-
 .cache/
-huggingface/
-wandb/
+.DS_Store
 
-# Generated dependencies and caches
-node_modules/
-__pycache__/
-.pytest_cache/
+# ---- Environments and dependencies ----
 .venv/
 venv/
+node_modules/
 
-# Temporary project archives
-*.zip
-*.tar
-*.tgz
-*.bak
-/report_archive/
-
-# Credentials
+# ---- Secrets and credentials (never commit) ----
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 .clearml.conf
 credentials
 
-# Old Streamlit application
-/demo_app.py
-/app/
+# ---- Data and large model caches (see data/README.md) ----
+data/*
+!data/README.md
+!data/provenance/
+data/provenance/*
+!data/provenance/*.json
+huggingface/
+wandb/
 
-# Runtime-generated API files
-/outputs/api/
-
-# Keep one README at the root
-**/README.md
-!/README.md
-
-# Keep only the main README
-README*
-!/README.md
-
-# Exclude old handover and backup files
-requirements.before_*
-*.before_*
-report_archive/
+# ---- Archives, backups and handover leftovers ----
 *.zip
 *.tar
 *.tgz
+*.bak
+*.before_*
+requirements.before_*
+/report_archive/
 
-# Exclude generated frontend dependencies
-node_modules/
+# ---- Generated output ----
+frontend/dist/
+/outputs/api/
+tests/e2e/node_modules/
 
-# Exclude Streamlit
-demo_app.py
-app/
+# ---- Retired Streamlit app ----
+/demo_app.py
+/app/

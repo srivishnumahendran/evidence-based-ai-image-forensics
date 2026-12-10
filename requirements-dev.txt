@@ -1,0 +1,6 @@
+# Test and lint tools for CI and local development (on top of requirements-docker.txt or the
+# platform requirements file). Versions match the local Mac environment that ran the tests.
+pytest==9.2.0
+httpx==0.29.0          # fastapi.testclient
+scikit-learn==1.9.1    # tests/test_metrics.py (src/evaluation/metrics.py)
+ruff==0.17.6

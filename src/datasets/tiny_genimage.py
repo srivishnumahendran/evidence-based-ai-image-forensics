@@ -20,8 +20,8 @@ from src.datasets.clearml_data import (
 )
 
 
-IMAGENET_MEAN = (0.485, 0.456, 0.406)
-IMAGENET_STD = (0.229, 0.224, 0.225)
+# Re-exported for existing imports; the single definition lives in src/constants.py.
+from src.constants import IMAGENET_MEAN, IMAGENET_STD  # noqa: E402,F401
 
 
 def _as_pil(image_value) -> Image.Image:
@@ -56,9 +56,12 @@ def image_transform(train: bool, image_size: int = 224):
 
 
 class TinyGenImageTorchDataset(Dataset):
-    def __init__(self, hf_dataset, train: bool, image_size: int = 224):
+    def __init__(self, hf_dataset, train: bool, image_size: int = 224, perturbation=None):
         self.ds = hf_dataset
         self.transform = image_transform(train=train, image_size=image_size)
+        # Optional robustness perturbation (docs/ROBUSTNESS_PROTOCOL.md): applied to the decoded
+        # RGB image before the unchanged preprocessing. None keeps the original path.
+        self.perturbation = perturbation
 
     def __len__(self):
         return len(self.ds)
@@ -66,6 +69,8 @@ class TinyGenImageTorchDataset(Dataset):
     def __getitem__(self, index):
         sample = self.ds[index]
         image = _as_pil(sample["image"])
+        if self.perturbation is not None:
+            image = self.perturbation(image)
         return {
             "image": self.transform(image),
             "label": torch.tensor(int(sample["label"]), dtype=torch.long),
@@ -77,12 +82,12 @@ def load_tiny_genimage(
     dataset_id: str = DEFAULT_TINY_DATASET_ID,
     local_dir: str | Path | None = None,
     cache_dir: str | Path | None = None,
+    splits: Sequence[str] = ("train", "validation"),
 ):
+    """Load the requested splits' parquet shards; only those shards need to exist."""
     root = resolve_dataset_root(dataset_id=dataset_id, local_dir=local_dir)
-    train_files = find_parquet_files(root, ["train-*.parquet"])
-    validation_files = find_parquet_files(root, ["validation-*.parquet"])
     ds = load_parquet_dataset_dict(
-        {"train": train_files, "validation": validation_files},
+        {split: find_parquet_files(root, [f"{split}-*.parquet"]) for split in splits},
         cache_dir=cache_dir,
     )
     return ds, root
@@ -202,17 +207,22 @@ def load_official_validation_dataset(
     dataset_id: str = DEFAULT_TINY_DATASET_ID,
     local_dir: str | Path | None = None,
     cache_dir: str | Path | None = None,
+    perturbation=None,
 ):
     dataset_dict, root = load_tiny_genimage(
         dataset_id=dataset_id,
         local_dir=local_dir,
         cache_dir=cache_dir,
+        splits=("validation",),
     )
     raw = dataset_dict["validation"]
     if max_samples is not None:
         n = min(max_samples, len(raw))
         raw = raw.select(range(n))
-    return TinyGenImageTorchDataset(raw, train=False, image_size=image_size), raw, root
+    dataset = TinyGenImageTorchDataset(
+        raw, train=False, image_size=image_size, perturbation=perturbation
+    )
+    return dataset, raw, root
 
 
 def load_official_validation_subsets(
@@ -227,6 +237,7 @@ def load_official_validation_subsets(
         dataset_id=dataset_id,
         local_dir=local_dir,
         cache_dir=cache_dir,
+        splits=("validation",),
     )
     raw = dataset_dict["validation"]
     holdout = _holdout_ids(holdout_generators, raw)

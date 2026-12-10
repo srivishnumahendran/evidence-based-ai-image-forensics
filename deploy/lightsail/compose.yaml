@@ -1,0 +1,64 @@
+# TraceLens on one Lightsail instance: Caddy (HTTPS, upload limit) -> TraceLens (React + FastAPI).
+# The instance never builds: it runs the exact image verified locally (see RUNBOOK.md).
+# Settings come from .env next to this file (copy env.example).
+name: tracelens
+
+services:
+  tracelens:
+    image: tracelens:${TRACELENS_TAG:?set TRACELENS_TAG in .env}
+    restart: unless-stopped
+    expose:
+      - "8502"                     # reachable only by Caddy on the Compose network
+    environment:
+      TRACELENS_ENABLE_VLM: "0"
+      TRACELENS_WARMUP: "1"
+      # Public-demo guards (see api_server.py): at most 2 analyses in flight (running + queued);
+      # 20 analyses per client IP per minute. Extra requests get HTTP 429 with Retry-After.
+      TRACELENS_MAX_PENDING_ANALYSES: "2"
+      TRACELENS_RATE_LIMIT_PER_MINUTE: "20"
+      # Trust X-Forwarded-For so the rate limit sees real client IPs. Safe only because port
+      # 8502 is not published: the sole client of this container is Caddy.
+      FORWARDED_ALLOW_IPS: "*"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8502/api/ready', timeout=5).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 3
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          # 2 GB instance. Measured in Docker on the Mac: ~0.44 GiB idle; kernel peak 1146 MiB
+          # with 4 concurrent ~19 MP uploads before the in-flight cap existed (docs/EVIDENCE.md).
+          memory: 1536m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      tracelens:
+        condition: service_healthy
+    ports:
+      - "${TRACELENS_HTTP_BIND:-80}:80"      # HTTP-01 challenges + redirect to HTTPS
+      - "${TRACELENS_HTTPS_BIND:-443}:443"   # HTTPS (TCP only)
+    environment:
+      TRACELENS_SITE_ADDRESS: ${TRACELENS_SITE_ADDRESS:?set TRACELENS_SITE_ADDRESS in .env}
+      TRACELENS_ACME_CA: ${TRACELENS_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data           # certificates + ACME account; keep across restarts/re-deploys
+      - caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  caddy_data:
+  caddy_config:

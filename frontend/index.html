@@ -2,9 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./forensicslab-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ForensicsLab | AI Image Forensics</title>
+    <meta name="description" content="TraceLens estimates whether an image is AI-generated and, from a separate model, shows candidate visual evidence to inspect. Research prototype." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f7f5" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>TraceLens · AI image forensics</title>
+    <script>
+      // Apply the saved or system theme before first paint to avoid a flash.
+      var saved = null
+      try { saved = localStorage.getItem('tracelens-theme') } catch (e) { /* storage blocked */ }
+      document.documentElement.dataset.theme = saved === 'light' || saved === 'dark'
+        ? saved : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    </script>
   </head>
   <body>
     <div id="root"></div>

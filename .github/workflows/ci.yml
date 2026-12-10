@@ -1,0 +1,88 @@
+# TraceLens CI: lint, type-check, unit/API tests, deployment-script tests and a container build.
+# No secrets or cloud credentials are used or exposed; the token is read-only.
+name: CI
+
+on:
+  push:
+    branches: [main, "tracelens/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (lint, type-check, build)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build   # tsc -b (strict type-check) + vite build
+
+  backend:
+    name: Backend (ruff, pytest incl. CPU inference regression)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-docker.txt
+            requirements-docker.lock.txt
+            requirements-dev.txt
+      - name: Install the exact CPU runtime used by the Docker image, plus test tools
+        run: |
+          python -m pip install -r requirements-docker.txt -c requirements-docker.lock.txt
+          python -m pip install -r requirements-dev.txt
+      - run: ruff check server api_server.py tests/test_server.py
+      - run: ruff format --check server api_server.py tests/test_server.py
+      - name: pytest (the two production checkpoints are in the repository, so inference runs on CPU)
+        run: python -m pytest -q
+
+  deploy-scripts:
+    name: Deployment scripts (watchdog scenarios, shell syntax)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/deploy/test_healthwatch.sh
+      - run: for f in deploy/lightsail/*.sh deploy/lightsail/iam/*.sh scripts/verify_docker.sh tests/e2e/verify_public.sh; do bash -n "$f" || exit 1; done
+
+  container:
+    name: Container build + import hygiene
+    runs-on: ubuntu-24.04
+    needs: [frontend, backend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (not pushed anywhere)
+        run: docker build --build-arg TRACELENS_REVISION=${{ github.sha }} -t tracelens:ci .
+      - name: CPU-only runtime has no optional/GPU packages
+        run: |
+          docker run --rm tracelens:ci python -c "
+          import sys, importlib.util, api_server, torch
+          opt = ('datasets','pyarrow','sklearn','clearml','transformers','qwen_vl_utils','bitsandbytes','accelerate')
+          bad = [m for m in opt if m in sys.modules or importlib.util.find_spec(m)]
+          print('torch', torch.__version__, 'cuda build', torch.version.cuda, 'optional present', bad)
+          sys.exit(1 if bad or torch.version.cuda else 0)"
+      - name: Container becomes ready and answers the API
+        run: |
+          docker run -d --name tl -p 127.0.0.1:8502:8502 tracelens:ci
+          for _ in $(seq 1 90); do curl -sf http://127.0.0.1:8502/api/ready && break; sleep 2; done
+          curl -sf http://127.0.0.1:8502/api/ready
+          python3 tests/e2e/verify_api.py http://127.0.0.1:8502
+      - if: always()
+        run: docker logs tl 2>&1 | tail -50 || true

@@ -1,0 +1,66 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LightsailInventoryAllRegions",
+      "Effect": "Allow",
+      "Action": [
+        "lightsail:GetRegions",
+        "lightsail:GetInstances",
+        "lightsail:GetStaticIps",
+        "lightsail:GetKeyPairs",
+        "lightsail:GetInstanceSnapshots",
+        "lightsail:GetDisks"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "LightsailReadSydney",
+      "Effect": "Allow",
+      "Action": [
+        "lightsail:GetBlueprints",
+        "lightsail:GetBundles",
+        "lightsail:GetInstance",
+        "lightsail:GetInstanceState",
+        "lightsail:GetInstancePortStates",
+        "lightsail:GetInstanceMetricData",
+        "lightsail:GetStaticIp",
+        "lightsail:GetKeyPair",
+        "lightsail:GetOperation",
+        "lightsail:GetOperations",
+        "lightsail:GetOperationsForResource",
+        "lightsail:GetAlarms",
+        "lightsail:GetContactMethods"
+      ],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "ap-southeast-2" } }
+    },
+    {
+      "Sid": "LightsailDeployOperateTeardownSydney",
+      "Effect": "Allow",
+      "Action": [
+        "lightsail:CreateInstances",
+        "lightsail:AllocateStaticIp",
+        "lightsail:AttachStaticIp",
+        "lightsail:DetachStaticIp",
+        "lightsail:ImportKeyPair",
+        "lightsail:PutInstancePublicPorts",
+        "lightsail:RebootInstance",
+        "lightsail:StartInstance",
+        "lightsail:StopInstance",
+        "lightsail:DeleteInstance",
+        "lightsail:ReleaseStaticIp",
+        "lightsail:DeleteKeyPair",
+        "lightsail:DeleteInstanceSnapshot",
+        "lightsail:CreateContactMethod",
+        "lightsail:SendContactMethodVerification",
+        "lightsail:DeleteContactMethod",
+        "lightsail:PutAlarm",
+        "lightsail:DeleteAlarm",
+        "lightsail:TestAlarm"
+      ],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "ap-southeast-2" } }
+    }
+  ]
+}

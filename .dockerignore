@@ -1,0 +1,26 @@
+# Allow-list: the build context contains ONLY what the Dockerfile copies.
+# Everything else (research outputs, other checkpoints, archives, .venv, secrets) is excluded.
+*
+
+!Dockerfile
+!requirements-docker.txt
+!requirements-docker.lock.txt
+!api_server.py
+!server/
+!src/
+!checkpoints/deit_tiny_detector.pt
+!checkpoints/deit_region_calibrated.pt
+
+!frontend/
+frontend/node_modules/
+frontend/dist/
+
+# Never ship caches, backups or notebook checkpoints, even inside allowed folders.
+**/__pycache__/
+**/*.py[cod]
+**/*.bak
+**/*.before_*
+**/.ipynb_checkpoints/
+**/.DS_Store
+**/.env
+**/.env.*

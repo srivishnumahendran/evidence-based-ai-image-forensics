@@ -1,0 +1,27 @@
+# TraceLens — Linux x86_64 CPU runtime for the Docker image (Python 3.12).
+# Only what `import api_server` actually loads (re-measured 2026-12-07 after lazy imports). No training,
+# ClearML, transformers or bitsandbytes: the Qwen VLM is disabled in this image.
+# Full transitive pins for linux/x86_64 live in requirements-docker.lock.txt.
+# torch/torchvision come from the PyTorch CPU index (no CUDA libraries).
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Inference (versions match requirements.txt, the SageMaker training environment)
+torch==2.8.0+cpu
+torchvision==0.23.0+cpu
+timm==1.0.3
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+Pillow==11.3.0
+
+# Model loading: timm needs huggingface-hub (offline; nothing is downloaded at runtime)
+huggingface-hub==0.36.0
+
+# Not installed (2026-12-07): datasets, pyarrow, scikit-learn and qwen-vl-utils. The CPU
+# inference path no longer imports them (tests/test_server.py checks this). Training and the
+# optional GPU VLM use requirements.txt instead.
+
+# Web server
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34

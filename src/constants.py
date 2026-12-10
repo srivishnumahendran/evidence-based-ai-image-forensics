@@ -1,3 +1,8 @@
+# ImageNet normalisation used by every DeiT/timm model in this project. Defined here (not
+# only in src/datasets/tiny_genimage.py) so inference does not import training-data loaders.
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
 ARTIFACT_LABELS = [
     "low-level-edge_shape",
     "low-level-texture",
