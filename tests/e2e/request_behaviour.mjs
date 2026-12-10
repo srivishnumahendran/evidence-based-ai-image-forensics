@@ -1,7 +1,7 @@
 // Regression tests for request handling in the TraceLens UI: stale responses, image replacement,
 // "stop waiting", client timeout, busy/rate-limited (429) and network failures.
 //   node tests/e2e/request_behaviour.mjs <baseUrl> <imageA> <imageB> <outDir>
-// imageA must be predicted "AI-generated" and imageB "Authentic" (the saved baseline images).
+// imageA must be "Flagged as AI-generated" and imageB "Not flagged as AI-generated" (the saved baseline images).
 // Responses are delayed or replaced in the browser with Playwright routing; 4 real analyses run.
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
@@ -57,8 +57,8 @@ const verdictText = async page => (await page.getByTestId('verdict').count()) ? 
   const first = await verdictText(page)
   await sleep(6000) // the older, slower request completes now
   const later = await verdictText(page)
-  check('newest image result shown (Authentic)', first === 'Authentic', first)
-  check('older slow response did not overwrite it', later === 'Authentic', later)
+  check('newest image result shown (not flagged)', first === 'Not flagged as AI-generated', first)
+  check('older slow response did not overwrite it', later === 'Not flagged as AI-generated', later)
   await page.screenshot({ path: path.join(out, 'replace_and_reanalyse.png') })
   await page.context().close()
 }

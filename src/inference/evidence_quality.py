@@ -35,7 +35,8 @@ def summarize_evidence(cv: dict[str, Any]) -> dict[str, Any]:
     )
     status = "UNVERIFIED CANDIDATE" if has_candidate else "NO SUPPORTED CANDIDATE REGION"
     summary = (
-        f"The independent Stage 1 classifier predicts {'AI-generated' if cv['is_ai_generated'] else 'authentic'} "
+        f"The independent Stage 1 classifier "
+        f"{'flags the image as AI-generated' if cv['is_ai_generated'] else 'does not flag the image as AI-generated'} "
         f"with model score {float(cv['ai_probability']):.4f} (threshold {float(cv['auth_threshold']):.4f}). "
         f"This is a prediction, not proven image origin. Stage 2's highest category score is "
         f"{chosen} ({float(cv['strongest_artifact_probability']):.4f}; "

@@ -191,7 +191,9 @@ def test_refactored_inference_matches_saved_baseline(index):
     expected = next(item for item in json.loads(BASELINE.read_text()) if item["image_index"] == index)
     image = inference.prepare_image((BASELINE.parent / f"image_{index}_original.png").read_bytes())
     result = inference.analyze_sync(image, False)
-    assert result["verdict"] == expected["cv_verdict"]
+    # The saved baseline records the pre-2026-12-10 labels for the same decision rule.
+    legacy = {"AI-generated": "Flagged as AI-generated", "Authentic": "Not flagged as AI-generated"}
+    assert result["verdict"] == legacy[expected["cv_verdict"]]
     assert result["artifact_category"] == expected["artifact_category"]
     assert result["evidence_regions"] == expected["evidence_regions"]
     assert abs(result["ai_probability"] - expected["ai_probability"]) <= 1e-3

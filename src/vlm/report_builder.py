@@ -10,10 +10,12 @@ def build_forensic_report(cv_result, vlm_observation=None):
     probability = float(cv_result["ai_probability"])
     threshold = float(cv_result["auth_threshold"])
 
+    flagged_ai = probability >= threshold
+    # Display labels only: the decision rule (score >= threshold) is unchanged.
     verdict = (
-        "AI-generated"
-        if probability >= threshold
-        else "Authentic"
+        "Flagged as AI-generated"
+        if flagged_ai
+        else "Not flagged as AI-generated"
     )
 
     category = cv_result["strongest_artifact"]
@@ -42,10 +44,13 @@ def build_forensic_report(cv_result, vlm_observation=None):
     sections = []
 
     sections.append(
-        "CV AUTHENTICITY PREDICTION\n"
+        "STAGE 1 DETECTOR PREDICTION\n"
         f"{verdict} "
-        f"(AI probability: {probability:.4f}; "
+        f"(AI-generated model score: {probability:.4f}; "
         f"threshold: {threshold:.4f}). "
+        "The score is not a calibrated probability, "
+        "and a result below the threshold does not "
+        "establish that the image is authentic. "
         "This is a model prediction, not "
         "independent verification of image origin."
     )
@@ -53,9 +58,13 @@ def build_forensic_report(cv_result, vlm_observation=None):
     sections.append(
         "STAGE 2 ARTIFACT SIGNAL\n"
         f"Highest-scoring category: {category}. "
-        f"Category probability: {artifact_score:.4f}. "
+        f"Category score: {artifact_score:.4f}. "
         f"Category flagged: {flagged}. "
-        f"Candidate evidence regions: {region_count}."
+        f"Candidate evidence regions: {region_count} "
+        "(coarse cells on a 14 x 14 grid). "
+        "Stage 2 outputs are separate model "
+        "predictions and do not explain the "
+        "Stage 1 detector's decision."
     )
 
     if evidence_available:
@@ -84,13 +93,14 @@ def build_forensic_report(cv_result, vlm_observation=None):
         "Artifact scores and highlighted regions are "
         "model estimates, not verified defects. "
         "Any VLM observation requires visual review. "
-        "Neither an artifact prediction nor its "
-        "explanation establishes image origin."
+        "Neither an artifact prediction nor the "
+        "evidence view establishes image origin."
     )
 
-    if verdict == "Authentic" and flagged:
+    if not flagged_ai and flagged:
         limitations += (
-            " Stage 1 predicts authentic even though "
+            " Stage 1 does not flag the image as "
+            "AI-generated even though "
             "Stage 2 flags a possible inconsistency. "
             "These are separate model outputs and "
             "should not be treated as a confirmed "

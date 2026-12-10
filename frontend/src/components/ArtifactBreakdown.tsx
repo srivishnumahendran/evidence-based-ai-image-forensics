@@ -12,7 +12,8 @@ export function ArtifactBreakdown({ result }: { result: AnalysisResult | null })
         <h2 id="artifacts-title">Artifact categories</h2>
         <span className="hint">Stage 2 · seven independent scores</span>
       </div>
-      <p className="panel-intro">Each category has its own calibrated threshold (the tick). Scores above it are marked.</p>
+      <p className="panel-intro">Each category has its own threshold (the tick), selected on a small validation set. Scores
+        above it are marked. Texture and semantics were frequently flagged in the evaluated X-AIGD test split.</p>
       <ul className="artifact-list" data-testid="artifact-list">
         {rows.map(row => (
           <li key={row.name} className={row.flagged ? 'is-flagged' : ''}>

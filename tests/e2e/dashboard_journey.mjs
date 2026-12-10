@@ -84,7 +84,7 @@ let violations = await axeViolations(page)
 check('axe WCAG 2.1 AA: no violations on the result view (light)', violations.length === 0, violations.join(' | '))
 
 // 4. Evidence views, compare, zoom/pan
-for (const label of ['Probability map', 'Region outlines', 'Unaltered crop']) {
+for (const label of ['Score map', 'Region outlines', 'Unaltered crop']) {
   const tab = page.getByRole('tab', { name: label })
   if (!(await tab.count())) { check(`evidence view "${label}" available`, label === 'Unaltered crop' && !body.evidence_crop, 'no crop for this image'); continue }
   await tab.click()
@@ -120,10 +120,18 @@ const [download] = await Promise.all([page.waitForEvent('download'), page.getByT
 const reportPath = path.join(out, download.suggestedFilename())
 await download.saveAs(reportPath)
 const reportText = fs.readFileSync(reportPath, 'utf8')
+check('report wording: model score, not probability or certainty', reportText.includes('AI-generated model score') && reportText.includes('Category score') &&
+  !/AI probability|Category probability|\bAuthentic\b/.test(reportText) && /^(Not flagged|Flagged) as AI-generated/m.test(reportText))
+check('verdict label is a flag, not a certainty', ['Flagged as AI-generated', 'Not flagged as AI-generated'].includes(body.verdict), body.verdict)
 check('report downloads with image name and full text', download.suggestedFilename() === `tracelens-report-${path.basename(sample).replace(/\.[^.]+$/, '')}.txt` &&
   reportText.startsWith('TraceLens analysis report') && reportText.includes(body.report.split('\n')[0]), download.suggestedFilename())
 const vlmText = await page.getByTestId('vlm-text').innerText()
 check('VLM panel explains it is unavailable on this server', /not available/i.test(vlmText), vlmText.slice(0, 80))
+
+const footerLink = page.getByTestId('attribution-link')
+check('footer attribution link points to ATTRIBUTION.md', await footerLink.isVisible() &&
+  (await footerLink.getAttribute('href')).endsWith('/blob/main/ATTRIBUTION.md') && (await footerLink.getAttribute('rel')) === 'noreferrer',
+  await footerLink.getAttribute('href'))
 
 // 6. Theme
 await page.getByRole('button', { name: 'Switch to dark theme' }).click()

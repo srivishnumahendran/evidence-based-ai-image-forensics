@@ -41,6 +41,10 @@ BASELINE = {
                              "artifact_score": 0.7367660999298096, "evidence_regions": 0},
 }
 
+# The baseline records the verdict labels used before 2026-12-10. The API now returns these display labels for
+# the same decision rule (score >= threshold); the saved research record is not edited.
+VERDICT_LABELS = {"AI-generated": "Flagged as AI-generated", "Authentic": "Not flagged as AI-generated"}
+
 results = []
 
 
@@ -137,8 +141,9 @@ def main():
             continue
         got = json.loads(body)
         record(f"{name}: analyze 200", True, f"{seconds:.2f}s, server inference_seconds={got.get('inference_seconds')}")
+        want = dict(expected, verdict=VERDICT_LABELS[expected["verdict"]])
         for key in ("verdict", "artifact_category", "evidence_regions"):
-            record(f"{name}: {key} matches baseline", got[key] == expected[key], f"got {got[key]!r}, baseline {expected[key]!r}")
+            record(f"{name}: {key} matches baseline", got[key] == want[key], f"got {got[key]!r}, baseline {want[key]!r}")
         for key in ("ai_probability", "artifact_score"):
             diff = abs(got[key] - expected[key])
             ok = diff <= ABS_TOL

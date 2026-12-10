@@ -7,7 +7,7 @@ import { MAX_ZOOM, MIN_ZOOM, useZoomPan } from '../hooks/useZoomPan'
 type ViewKey = 'overlay' | 'probability' | 'boundaries' | 'crop'
 const VIEWS: { key: ViewKey; label: string; title: string }[] = [
   { key: 'overlay', label: 'Overlay', title: 'Evidence overlay' },
-  { key: 'probability', label: 'Probability map', title: 'Spatial probability map' },
+  { key: 'probability', label: 'Score map', title: 'Stage 2 score map (14 × 14)' },
   { key: 'boundaries', label: 'Region outlines', title: 'Cells above the localisation threshold' },
   { key: 'crop', label: 'Unaltered crop', title: 'Unaltered evidence crop' },
 ]
@@ -114,7 +114,7 @@ export function EvidenceViewer({ result, preview }: Props) {
       {result && view === 'probability' && (
         <div className="scale-legend">
           <span>0</span><div className="scale-gradient" aria-hidden="true" /><span>1.0</span>
-          <span className="fine-print">Fixed scale for every image · peak {result.evidence_peak_probability.toFixed(3)}</span>
+          <span className="fine-print">Fixed scale for every image · peak {result.evidence_peak_probability.toFixed(3)} · scores, not calibrated probabilities</span>
         </div>
       )}
       {result && view === 'boundaries' && (
@@ -123,7 +123,8 @@ export function EvidenceViewer({ result, preview }: Props) {
       {result && view === 'crop' && (
         <p className="fine-print">The crop is taken from the original pixels without colour changes. Enlarging it cannot restore lost detail.</p>
       )}
-      <p className="fine-print">Highlighted areas are estimates from a spatial model and may not correspond to a real visual defect.</p>
+      <p className="fine-print">Highlighted areas are coarse 14 × 14 candidate regions from the separate Stage 2 model. They do not
+        explain the Stage 1 detector's decision and may not correspond to a real visual defect.</p>
     </section>
   )
 }

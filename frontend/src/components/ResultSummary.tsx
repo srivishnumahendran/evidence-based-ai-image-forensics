@@ -56,7 +56,7 @@ export function ResultSummary({ result, roundTripMs }: Props) {
         Server inference {result.inference_seconds?.toFixed(2) ?? '—'} s
         {roundTripMs !== null && <> · round trip {(roundTripMs / 1000).toFixed(2)} s</>}
         {result.processed_image_width && <> · analysed at {result.processed_image_width}×{result.processed_image_height} px</>}
-        {' · '}Scores are model outputs, not calibrated probabilities that the image is AI-generated.
+        {' · '}Scores are model outputs, not calibrated probabilities that the image is AI-generated. A result below the threshold does not establish that an image is authentic.
       </p>
     </section>
   )
